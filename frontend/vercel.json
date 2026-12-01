@@ -2,14 +2,14 @@
   "version": 2,
   "buildCommand": "npm run build",
   "outputDirectory": "dist/frontend/browser",
-  "routes": [
+  "rewrites": [
     {
-      "src": "/api/:path*",
-      "dest": "https://test-repo-vp7z.onrender.com/api/:path*"
+      "source": "/api/:path*",
+      "destination": "https://test-repo-vp7z.onrender.com/api/:path*"
     },
     {
-      "src": "/(.*)",
-      "dest": "/index.html"
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ]
 }
