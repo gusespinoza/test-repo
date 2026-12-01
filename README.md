@@ -81,3 +81,5 @@ Compila el frontend con `npm run build` desde `frontend` y valida el backend con
 Set-Location .\backend
 go test -tags=integration ./internal/auth/...
 ```
+Credenciales de prueba: admin@test.com / password123.
+"El backend gratuito de Render puede tardar hasta 1 minuto en responder si ha estado inactivo"
