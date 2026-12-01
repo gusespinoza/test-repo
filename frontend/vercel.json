@@ -1,7 +1,7 @@
 {
   "version": 2,
   "buildCommand": "npm run build",
-  "outputDirectory": "dist/test-repo/browser",
+  "outputDirectory": "dist/frontend/browser",
   "rewrites": [
     {
       "source": "/api/(.*)",
