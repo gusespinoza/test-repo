@@ -1,5 +1,12 @@
 {
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "https://test-repo-vp7z.onrender.com" }
+    {
+      "source": "/api/(.*)",
+      "destination": "https://test-repo-vp7z.onrender.com"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
   ]
 }
