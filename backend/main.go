@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/joho/godotenv"
+
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/redis/go-redis/v9"
 
@@ -37,6 +39,10 @@ type healthResponse struct {
 }
 
 func main() {
+	if err := godotenv.Load("../.env"); err != nil {
+		log.Println("Advertencia: No se encontró el archivo .env, usando variables del sistema")
+	}
+
 	if err := run(); err != nil {
 		log.Fatal(err)
 	}
@@ -121,9 +127,10 @@ func run() error {
 	mux.Handle("POST /api/bookings/{id}/confirm", requireAuthentication(http.HandlerFunc(bookingsHandler.Confirm)))
 	mux.Handle("DELETE /api/bookings/{id}", requireAuthentication(http.HandlerFunc(bookingsHandler.Cancel)))
 
+	port := envOrDefault("PORT", "8080")
 	server := &http.Server{
-		Addr:              envOrDefault("HTTP_ADDR", ":8080"),
-		Handler:           mux,
+		Addr:              ":" + port,
+		Handler:           corsMiddleware(mux),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
@@ -170,6 +177,31 @@ func envOrDefault(name, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+func corsMiddleware(next http.Handler) http.Handler {
+	allowedOrigins := map[string]struct{}{
+		"http://localhost:4200":               {},
+		"https://test-repo-vp7z.onrender.com": {},
+	}
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		origin := r.Header.Get("Origin")
+		if _, ok := allowedOrigins[origin]; ok {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+			w.Header().Add("Vary", "Origin")
+		}
+
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
 }
 
 func healthHandler(w http.ResponseWriter, r *http.Request) {

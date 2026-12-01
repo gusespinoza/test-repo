@@ -11,6 +11,7 @@
         <a routerLink="/admin/events" routerLinkActive="active">Admin</a>
       }
     </nav>
+
     <span class="environment">
       <span class="environment-dot" [class.online]="apiStatus() === 'online'"
         [class.offline]="apiStatus() === 'offline'"></span>
@@ -22,6 +23,62 @@
         API desconectada
       }
     </span>
+
+    @if (auth.accessToken()) {
+      <div class="account-actions">
+        <span class="user-avatar" [attr.aria-label]="'Usuario ' + auth.role()">{{ userInitial() }}</span>
+        <button class="logout-button" type="button" [disabled]="logoutPending()" (click)="signOut()">
+          {{ logoutPending() ? 'Saliendo…' : 'Cerrar sesión' }}
+        </button>
+      </div>
+    } @else {
+      <button
+        class="login-button"
+        type="button"
+        [attr.aria-expanded]="loginOpen()"
+        aria-controls="login-panel"
+        (click)="loginOpen() ? closeLogin() : openLogin()">
+        Iniciar Sesión
+      </button>
+    }
+
+    @if (loginOpen() && !auth.accessToken()) {
+      <section class="login-panel" id="login-panel" aria-labelledby="login-title">
+        <h2 id="login-title">Iniciar sesión</h2>
+        <form #loginForm="ngForm" (ngSubmit)="signIn(loginForm)">
+          <label for="login-email">Email</label>
+          <input
+            id="login-email"
+            name="email"
+            type="email"
+            autocomplete="username"
+            [(ngModel)]="credentials.email"
+            required />
+
+          <label for="login-password">Contraseña</label>
+          <input
+            id="login-password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            [(ngModel)]="credentials.password"
+            required />
+
+          @if (authMessage()) {
+            <p class="auth-message" role="alert">{{ authMessage() }}</p>
+          }
+
+          <div class="login-actions">
+            <button class="login-submit" type="submit" [disabled]="loginPending() || loginForm.invalid">
+              {{ loginPending() ? 'Ingresando…' : 'Ingresar' }}
+            </button>
+            <button class="login-cancel" type="button" [disabled]="loginPending()" (click)="closeLogin()">
+              Cancelar
+            </button>
+          </div>
+        </form>
+      </section>
+    }
   </header>
 
   <router-outlet />

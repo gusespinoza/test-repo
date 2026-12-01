@@ -3,7 +3,7 @@
 }
 
 .back-link {
-  color: #687b35;
+  color: var(--primary);
   font-size: 13px;
   text-decoration: none;
 }
@@ -16,14 +16,14 @@
   max-width: 720px;
   margin-top: 44px;
   padding: 34px;
-  border: 1px solid #e8e8e3;
+  border: 1px solid #ffffff1a;
   border-radius: 14px;
-  background: #fff;
+  background: var(--surface);
 }
 
 .eyebrow {
   margin: 0 0 14px;
-  color: #687b35;
+  color: var(--primary);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.13em;
@@ -31,7 +31,7 @@
 
 h1 {
   margin: 0;
-  color: #242722;
+  color: var(--text-main);
   font-size: clamp(34px, 6vw, 52px);
   font-weight: 550;
   letter-spacing: -0.06em;
@@ -39,7 +39,7 @@ h1 {
 
 .event-meta {
   margin: 14px 0 28px;
-  color: #73776e;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
@@ -49,25 +49,25 @@ dl {
   gap: 18px;
   margin: 0;
   padding: 20px 0;
-  border-top: 1px solid #e8e8e3;
-  border-bottom: 1px solid #e8e8e3;
+  border-top: 1px solid #ffffff1a;
+  border-bottom: 1px solid #ffffff1a;
 }
 
 dt {
-  color: #85887f;
+  color: var(--text-muted);
   font-size: 11px;
 }
 
 dd {
   margin: 6px 0 0;
-  color: #30332d;
+  color: var(--text-main);
   font-size: 14px;
   font-weight: 600;
 }
 
 .description {
   margin: 22px 0 0;
-  color: #5f625b;
+  color: var(--text-muted);
   font-size: 14px;
   line-height: 1.7;
   white-space: pre-wrap;
@@ -83,13 +83,13 @@ dd {
 }
 
 .low-stock {
-  background: #fff3d4;
-  color: #7a5a17;
+  background: var(--accent);
+  color: var(--bg-dark);
 }
 
 .sold-out {
-  background: #f6e5e1;
-  color: #974d42;
+  background: #7f1d1d33;
+  color: #fca5a5;
 }
 
 .purchase-button {
@@ -98,7 +98,7 @@ dd {
   padding: 0 18px;
   border: 0;
   border-radius: 7px;
-  background: #53652a;
+  background: var(--primary);
   color: #fff;
   cursor: pointer;
   font: inherit;
@@ -106,19 +106,19 @@ dd {
 }
 
 .purchase-button:disabled {
-  background: #d7d9d1;
-  color: #6f726a;
+  background: #373741;
+  color: var(--text-muted);
   cursor: not-allowed;
 }
 
 .message {
   margin: 28px 0;
-  color: #73776e;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
 .error {
-  color: #a43f35;
+  color: #fca5a5;
 }
 
 @media (max-width: 520px) {

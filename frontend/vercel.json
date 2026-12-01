@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "https://test-repo-vp7z.onrender.com" }
+  ]
+}

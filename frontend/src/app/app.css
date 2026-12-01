@@ -11,22 +11,27 @@
 }
 
 .topbar {
+  position: relative;
   height: 88px;
   display: flex;
   align-items: center;
   gap: 30px;
-  border-bottom: 1px solid #e8e8e3;
+  padding: 0 18px;
+  border-bottom: 1px solid #ffffff1a;
+  background: var(--surface);
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  color: #20231f;
+  color: var(--text-main);
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   font-size: 15px;
   font-weight: 650;
   letter-spacing: -0.02em;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .brand-mark {
@@ -35,15 +40,15 @@
   display: grid;
   place-items: center;
   border-radius: 9px;
-  background: #d7f36a;
-  color: #25310b;
+  background: var(--primary);
+  color: #fff;
   font-size: 15px;
   font-weight: 750;
 }
 
 .brand-divider,
 .footer-separator {
-  color: #9b9e96;
+  color: var(--text-muted);
 }
 
 .topbar nav {
@@ -53,14 +58,24 @@
 }
 
 .topbar nav a {
-  color: #555950;
+  color: var(--text-muted);
   font-size: 13px;
   text-decoration: none;
+  transition: color 150ms ease;
 }
 
 .topbar nav a.active,
 .topbar nav a:hover {
-  color: #53652a;
+  color: var(--primary);
+}
+
+.topbar nav a:focus-visible,
+.brand:focus-visible,
+.login-button:focus-visible,
+.logout-button:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
 }
 
 .environment {
@@ -68,8 +83,143 @@
   align-items: center;
   gap: 8px;
   margin-left: auto;
-  color: #73776e;
+  color: var(--text-muted);
   font-size: 12px;
+}
+
+.login-button,
+.login-submit {
+  border: 1px solid var(--primary);
+  border-radius: 7px;
+  background: var(--primary);
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  transition: background-color 150ms ease;
+}
+
+.login-button {
+  padding: 9px 13px;
+  white-space: nowrap;
+}
+
+.login-button:hover,
+.login-submit:hover:not(:disabled) {
+  background: #7c3aed;
+}
+
+.account-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.user-avatar {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.logout-button,
+.login-cancel {
+  padding: 8px 10px;
+  border: 1px solid #ffffff26;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+
+.logout-button:hover:not(:disabled),
+.login-cancel:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--text-main);
+}
+
+.login-button:disabled,
+.login-submit:disabled,
+.logout-button:disabled,
+.login-cancel:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.login-panel {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(340px, calc(100vw - 36px));
+  padding: 20px;
+  border: 1px solid #ffffff1a;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 16px 40px #00000066;
+}
+
+.login-panel h2 {
+  margin: 0 0 16px;
+  color: var(--text-main);
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-size: 18px;
+}
+
+.login-panel form {
+  display: grid;
+  gap: 9px;
+}
+
+.login-panel label {
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.login-panel input {
+  width: 100%;
+  min-height: 40px;
+  margin-bottom: 5px;
+  padding: 9px 11px;
+  border: 1px solid #ffffff26;
+  border-radius: 7px;
+  background: var(--bg-dark);
+  color: var(--text-main);
+  font: inherit;
+}
+
+.login-panel input:focus {
+  border-color: var(--primary);
+  outline: 2px solid color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
+.login-actions {
+  display: flex;
+  gap: 9px;
+  margin-top: 6px;
+}
+
+.login-submit,
+.login-cancel {
+  flex: 1;
+  min-height: 40px;
+}
+
+.auth-message {
+  margin: 2px 0;
+  color: #fca5a5;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .environment-dot,
@@ -77,17 +227,17 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #b7c180;
+  background: var(--text-muted);
 }
 
 .environment-dot.online {
-  background: #5da36b;
-  box-shadow: 0 0 0 4px #5da36b1c;
+  background: var(--primary);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 20%, transparent);
 }
 
 .environment-dot.offline {
-  background: #c76c55;
-  box-shadow: 0 0 0 4px #c76c551c;
+  background: #f87171;
+  box-shadow: 0 0 0 4px #f8717133;
 }
 
 router-outlet {
@@ -99,8 +249,8 @@ footer {
   padding: 20px 0;
   display: flex;
   justify-content: space-between;
-  border-top: 1px solid #e8e8e3;
-  color: #85887f;
+  border-top: 1px solid #ffffff1a;
+  color: var(--text-muted);
   font-size: 11px;
 }
 
@@ -110,8 +260,15 @@ footer {
   }
 
   .topbar {
-    height: 72px;
-    gap: 16px;
+    height: auto;
+    min-height: 72px;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .topbar nav {
+    gap: 14px;
   }
 
   footer {
@@ -123,5 +280,18 @@ footer {
 @media (max-width: 420px) {
   .environment {
     display: none;
+  }
+
+  .topbar {
+    justify-content: space-between;
+  }
+
+  .topbar nav {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .brand {
+    gap: 8px;
   }
 }

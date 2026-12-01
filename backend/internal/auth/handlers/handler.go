@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"time"
 
 	"angular-go-starter/backend/internal/auth/domain"
@@ -135,8 +136,8 @@ func setRefreshCookie(w http.ResponseWriter, value string, expiresAt time.Time) 
 		Expires:  expiresAt,
 		MaxAge:   int(time.Until(expiresAt).Seconds()),
 		HttpOnly: true,
-		Secure:   true,
-		SameSite: http.SameSiteLaxMode,
+		Secure:   refreshCookieSecure(),
+		SameSite: http.SameSiteNoneMode,
 	})
 }
 
@@ -148,7 +149,14 @@ func clearRefreshCookie(w http.ResponseWriter) {
 		Expires:  time.Unix(1, 0).UTC(),
 		MaxAge:   -1,
 		HttpOnly: true,
-		Secure:   true,
-		SameSite: http.SameSiteLaxMode,
+		Secure:   refreshCookieSecure(),
+		SameSite: http.SameSiteNoneMode,
 	})
+}
+
+func refreshCookieSecure() bool {
+	if env := os.Getenv("ENV"); env != "" {
+		return env == "production"
+	}
+	return os.Getenv("PORT") != ""
 }

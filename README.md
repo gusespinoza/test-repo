@@ -10,7 +10,7 @@ Base de un sistema de tickets con frontend Angular, API Go, PostgreSQL y Redis.
 
 ## Servicios de datos
 
-Copia `.env.example` a `.env` y cambia `POSTGRES_PASSWORD` por un valor local. Luego inicia PostgreSQL y Redis:
+Copia `.env.example` a `.env` y configura un valor local para `POSTGRES_PASSWORD`. Usa la misma contraseña en `DATABASE_URL`. El puerto del host para PostgreSQL es `5433` (el contenedor escucha en `5432`). Luego inicia PostgreSQL y Redis:
 
 ```powershell
 docker compose up -d
@@ -19,9 +19,9 @@ docker compose up -d
 Aplica el esquema inicial:
 
 ```powershell
-Get-Content .\backend\internal\auth\repository\schema.sql | docker compose exec -T postgres psql -U tickets -d tickets
-Get-Content .\backend\internal\events\repository\schema.sql | docker compose exec -T postgres psql -U tickets -d tickets
-Get-Content .\backend\internal\bookings\repository\schema.sql | docker compose exec -T postgres psql -U tickets -d tickets
+Get-Content .\backend\internal\auth\repository\schema.sql | docker compose exec -T postgres psql -U tickets -d tickets_db
+Get-Content .\backend\internal\events\repository\schema.sql | docker compose exec -T postgres psql -U tickets -d tickets_db
+Get-Content .\backend\internal\bookings\repository\schema.sql | docker compose exec -T postgres psql -U tickets -d tickets_db
 ```
 
 El esquema de autenticación crea `auth_users` y `auth_refresh_tokens`; el esquema de eventos crea `events`. Las cuentas deben crearse mediante un flujo administrativo seguro y almacenar contraseñas con bcrypt.
@@ -47,13 +47,9 @@ El esquema de autenticación crea `auth_users` y `auth_refresh_tokens`; el esque
 
 ## Desarrollo
 
-En una terminal, configura las variables e inicia la API:
+En una terminal, inicia la API desde `backend`. El proceso carga automáticamente el archivo `.env` de la raíz del proyecto:
 
 ```powershell
-$env:DATABASE_URL = "postgres://tickets:change-this-local-password@localhost:5432/tickets?sslmode=disable"
-$env:REDIS_ADDR = "localhost:6379"
-$env:JWT_SECRET = "reemplazar-por-un-secreto-aleatorio-de-al-menos-32-bytes"
-$env:JWT_ISSUER = "angular-go-starter"
 Set-Location .\backend
 go run .
 ```

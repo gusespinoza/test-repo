@@ -47,7 +47,8 @@ func (allowAccessToken) IsRevoked(context.Context, string) (bool, error) {
 }
 
 func TestLoginSetsSecureHttpOnlyRefreshCookieAndOmitsItFromJSON(t *testing.T) {
-	t.Parallel()
+	t.Setenv("ENV", "production")
+	t.Setenv("PORT", "")
 
 	auth := &fakeAuthService{loginResponse: service.LoginResponse{
 		AccessToken:      "access-token",
@@ -69,11 +70,35 @@ func TestLoginSetsSecureHttpOnlyRefreshCookieAndOmitsItFromJSON(t *testing.T) {
 	if cookie.Name != refreshCookieName || cookie.Value != "opaque-refresh-token" {
 		t.Fatalf("unexpected refresh cookie: %+v", cookie)
 	}
-	if !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteLaxMode || cookie.Path != "/api/auth" {
+	if !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteNoneMode || cookie.Path != "/api/auth" {
 		t.Fatalf("refresh cookie has incorrect security attributes: %+v", cookie)
 	}
 	if strings.Contains(response.Body.String(), "opaque-refresh-token") || strings.Contains(response.Body.String(), "RefreshToken") {
 		t.Fatal("refresh token leaked into the JSON response")
+	}
+}
+
+func TestRefreshCookieSecureFollowsEnvironment(t *testing.T) {
+	tests := []struct {
+		name string
+		env  string
+		port string
+		want bool
+	}{
+		{name: "production", env: "production", want: true},
+		{name: "development", env: "development", port: "8080", want: false},
+		{name: "port implies production", port: "10000", want: true},
+		{name: "local default", want: false},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv("ENV", test.env)
+			t.Setenv("PORT", test.port)
+			if got := refreshCookieSecure(); got != test.want {
+				t.Fatalf("refreshCookieSecure() = %t, want %t", got, test.want)
+			}
+		})
 	}
 }
 

@@ -6,7 +6,7 @@
 
 .eyebrow {
   margin: 0 0 13px;
-  color: #687b35;
+  color: var(--primary);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.13em;
@@ -14,7 +14,7 @@
 
 h1 {
   margin: 0;
-  color: #242722;
+  color: var(--text-main);
   font-size: clamp(36px, 6vw, 52px);
   font-weight: 550;
   letter-spacing: -0.06em;
@@ -22,7 +22,7 @@ h1 {
 
 .intro,
 .message {
-  color: #73776e;
+  color: var(--text-muted);
   font-size: 14px;
   line-height: 1.65;
 }
@@ -35,14 +35,14 @@ h1 {
   display: grid;
   gap: 11px;
   padding: 25px;
-  border: 1px solid #e8e8e3;
+  border: 1px solid #ffffff1a;
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
 }
 
 label {
   margin-top: 5px;
-  color: #454940;
+  color: var(--text-main);
   font-size: 12px;
   font-weight: 650;
 }
@@ -52,11 +52,17 @@ input {
   width: 100%;
   min-height: 43px;
   padding: 10px 12px;
-  border: 1px solid #dfe2d7;
+  border: 1px solid #ffffff26;
   border-radius: 7px;
-  background: #fff;
-  color: #30332d;
+  background: var(--bg-dark);
+  color: var(--text-main);
   font: inherit;
+}
+
+select:focus,
+input:focus {
+  border-color: var(--primary);
+  outline: 2px solid color-mix(in srgb, var(--primary) 40%, transparent);
 }
 
 .availability-message {
@@ -66,7 +72,7 @@ input {
 }
 
 .availability-message.low-stock {
-  color: #7a5a17;
+  color: var(--accent);
 }
 
 .primary-button {
@@ -74,7 +80,7 @@ input {
   margin-top: 12px;
   border: 0;
   border-radius: 7px;
-  background: #53652a;
+  background: var(--primary);
   color: #fff;
   cursor: pointer;
   font: inherit;
@@ -92,7 +98,7 @@ input {
 
 .error {
   margin: 5px 0 0;
-  color: #a43f35;
+  color: #fca5a5;
   font-size: 13px;
 }
 
