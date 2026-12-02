@@ -16,14 +16,15 @@ func NewPostgresRepository(db *sql.DB) *PostgresRepository {
 	return &PostgresRepository{db: db}
 }
 
-func (r *PostgresRepository) List(ctx context.Context, offset, limit int) ([]domain.Event, int64, error) {
+func (r *PostgresRepository) List(ctx context.Context, offset, limit int) ([]domain.EventListItem, int64, error) {
 	var total int64
 	if err := r.db.QueryRowContext(ctx, `SELECT count(*) FROM events`).Scan(&total); err != nil {
 		return nil, 0, err
 	}
 
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT id::text, title, description, venue, starts_at, capacity, created_at, updated_at
+		SELECT id::text, title, description, venue, starts_at, capacity, created_at, updated_at,
+		       capacity - sold AS available
 		FROM events
 		ORDER BY starts_at ASC, id ASC
 		LIMIT $1 OFFSET $2
@@ -33,9 +34,9 @@ func (r *PostgresRepository) List(ctx context.Context, offset, limit int) ([]dom
 	}
 	defer rows.Close()
 
-	events := make([]domain.Event, 0, limit)
+	events := make([]domain.EventListItem, 0, limit)
 	for rows.Next() {
-		event, err := scanEvent(rows)
+		event, err := scanEventListItem(rows)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -134,6 +135,22 @@ func scanEvent(row scanner) (domain.Event, error) {
 
 func scanEventDetail(row scanner) (domain.EventDetail, error) {
 	var event domain.EventDetail
+	err := row.Scan(
+		&event.ID,
+		&event.Title,
+		&event.Description,
+		&event.Venue,
+		&event.StartsAt,
+		&event.Capacity,
+		&event.CreatedAt,
+		&event.UpdatedAt,
+		&event.Available,
+	)
+	return event, err
+}
+
+func scanEventListItem(row scanner) (domain.EventListItem, error) {
+	var event domain.EventListItem
 	err := row.Scan(
 		&event.ID,
 		&event.Title,

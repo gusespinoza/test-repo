@@ -7,7 +7,11 @@ import (
 )
 
 func TestCORSMiddlewareAllowsConfiguredOriginsAndPreflight(t *testing.T) {
-	origins := []string{"http://localhost:4200", "https://tu-app.vercel.app"}
+	origins := []string{
+		"http://localhost:4200",
+		"https://tu-app.vercel.app",
+		"https://test-repo-vp7z.onrender.com",
+	}
 
 	for _, origin := range origins {
 		t.Run(origin, func(t *testing.T) {

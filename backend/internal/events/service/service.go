@@ -10,7 +10,7 @@ import (
 const MaxPageSize = 100
 
 type Repository interface {
-	List(ctx context.Context, offset, limit int) ([]domain.Event, int64, error)
+	List(ctx context.Context, offset, limit int) ([]domain.EventListItem, int64, error)
 	ListAdmin(ctx context.Context, offset, limit int) ([]domain.AdminEvent, int64, error)
 	FindByID(ctx context.Context, id string) (domain.EventDetail, error)
 	Create(ctx context.Context, input domain.EventInput) (domain.Event, error)

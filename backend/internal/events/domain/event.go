@@ -27,6 +27,11 @@ type EventDetail struct {
 	Available int `json:"available"`
 }
 
+type EventListItem struct {
+	Event
+	Available int `json:"available"`
+}
+
 type EventInput struct {
 	Title       string    `json:"title"`
 	Description string    `json:"description"`
@@ -36,10 +41,10 @@ type EventInput struct {
 }
 
 type EventPage struct {
-	Items []Event `json:"items"`
-	Page  int     `json:"page"`
-	Limit int     `json:"limit"`
-	Total int64   `json:"total"`
+	Items []EventListItem `json:"items"`
+	Page  int             `json:"page"`
+	Limit int             `json:"limit"`
+	Total int64           `json:"total"`
 }
 
 type AdminEvent struct {

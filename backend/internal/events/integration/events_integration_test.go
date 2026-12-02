@@ -120,6 +120,9 @@ func TestCreateAuthorizationAndPaginatedList(t *testing.T) {
 	if page.Items[0].ID != created.ID {
 		t.Fatalf("listed event ID %q, want created event %q", page.Items[0].ID, created.ID)
 	}
+	if page.Items[0].Available != 120 {
+		t.Fatalf("listed event availability = %d, want 120", page.Items[0].Available)
+	}
 }
 
 func startEventsPostgres(t *testing.T) *sql.DB {

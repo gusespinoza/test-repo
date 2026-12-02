@@ -17,9 +17,9 @@ type fakeRepository struct {
 	updateCall bool
 }
 
-func (r *fakeRepository) List(_ context.Context, offset, limit int) ([]domain.Event, int64, error) {
+func (r *fakeRepository) List(_ context.Context, offset, limit int) ([]domain.EventListItem, int64, error) {
 	r.offset, r.limit = offset, limit
-	return []domain.Event{}, 31, nil
+	return []domain.EventListItem{}, 31, nil
 }
 
 func (r *fakeRepository) ListAdmin(_ context.Context, offset, limit int) ([]domain.AdminEvent, int64, error) {

@@ -182,6 +182,7 @@ func envOrDefault(name, fallback string) string {
 func corsMiddleware(next http.Handler) http.Handler {
 	allowedOrigins := map[string]struct{}{
 		"http://localhost:4200":               {},
+		"https://tu-app.vercel.app":           {},
 		"https://test-repo-vp7z.onrender.com": {},
 	}
 

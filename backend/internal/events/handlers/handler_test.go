@@ -26,7 +26,7 @@ type fakeEventService struct {
 
 func (s *fakeEventService) List(_ context.Context, page, limit int) (domain.EventPage, error) {
 	s.page, s.limit = page, limit
-	return domain.EventPage{Items: []domain.Event{}, Page: page, Limit: limit, Total: 0}, nil
+	return domain.EventPage{Items: []domain.EventListItem{}, Page: page, Limit: limit, Total: 0}, nil
 }
 
 func (s *fakeEventService) ListAdmin(_ context.Context, page, limit int) (domain.AdminEventPage, error) {
