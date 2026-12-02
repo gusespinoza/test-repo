@@ -40,6 +40,35 @@ h1 {
   background: var(--surface);
 }
 
+.event-summary {
+  display: grid;
+  gap: 9px;
+  margin-bottom: 18px;
+  padding: 22px 25px;
+  border: 1px solid #ffffff1a;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.event-summary .eyebrow {
+  margin-bottom: 0;
+}
+
+.event-summary h2,
+.event-summary p {
+  margin: 0;
+}
+
+.event-summary h2 {
+  color: var(--text-main);
+  font-size: 22px;
+}
+
+.event-summary p:not(.eyebrow) {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
 label {
   margin-top: 5px;
   color: var(--text-main);
@@ -47,7 +76,6 @@ label {
   font-weight: 650;
 }
 
-select,
 input {
   width: 100%;
   min-height: 43px;
@@ -59,7 +87,6 @@ input {
   font: inherit;
 }
 
-select:focus,
 input:focus {
   border-color: var(--primary);
   outline: 2px solid color-mix(in srgb, var(--primary) 40%, transparent);

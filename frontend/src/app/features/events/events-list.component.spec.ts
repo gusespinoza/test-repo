@@ -80,6 +80,7 @@ describe('EventsListComponent cards', () => {
         (button) => button.textContent?.trim() === 'Tickets'
       )
     ).toBeTrue();
+    expect(host.querySelector('.tickets-button')?.getAttribute('href')).toBe('/checkout/sold-out');
   });
 });
 

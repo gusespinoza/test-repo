@@ -1,16 +1,18 @@
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EMPTY, switchMap } from 'rxjs';
 
-import { Event as TicketEvent, EventPage } from '../events/events.models';
+import { EventDetail } from '../events/events.models';
 import { EventsService } from '../events/events.service';
 import { BookingsService } from './bookings.service';
 
 @Component({
   selector: 'app-booking-selection',
   standalone: true,
+  imports: [DatePipe, RouterLink],
   templateUrl: './booking-selection.component.html',
   styleUrl: './booking-selection.component.css'
 })
@@ -21,10 +23,10 @@ export class BookingSelectionComponent {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly events = signal<TicketEvent[]>([]);
+  protected readonly event = signal<EventDetail | null>(null);
   protected readonly eventID = signal('');
   protected readonly quantity = signal(1);
-  protected readonly loadingEvents = signal(true);
+  protected readonly loadingEvent = signal(true);
   protected readonly checkingAvailability = signal(false);
   protected readonly selectedAvailability = signal<number | null>(null);
   protected readonly submitting = signal(false);
@@ -44,33 +46,28 @@ export class BookingSelectionComponent {
   private idempotencyKey = crypto.randomUUID();
 
   constructor() {
+    const eventID = this.route.snapshot.paramMap.get('id');
+    if (!eventID) {
+      this.error.set('No se encontró el evento solicitado.');
+      this.loadingEvent.set(false);
+      return;
+    }
+
+    this.eventID.set(eventID);
     this.eventsService
-      .listEvents(1, 100)
+      .getEvent(eventID)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: EventPage) => {
-          this.events.set(page.items);
-          this.loadingEvents.set(false);
+        next: (event) => {
+          this.event.set(event);
+          this.setAvailability(event.available);
+          this.loadingEvent.set(false);
         },
         error: (error: HttpErrorResponse) => {
-          this.error.set(error.error?.error ?? 'No se pudieron cargar los eventos.');
-          this.loadingEvents.set(false);
+          this.error.set(error.error?.error ?? 'No se encontró el evento solicitado.');
+          this.loadingEvent.set(false);
         }
       });
-
-    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
-      const eventID = params.get('event_id') ?? '';
-      this.eventID.set(eventID);
-      this.checkAvailability(eventID);
-    });
-  }
-
-  protected changeEvent(event: Event): void {
-    if (event.target instanceof HTMLSelectElement) {
-      this.eventID.set(event.target.value);
-      this.idempotencyKey = crypto.randomUUID();
-      this.checkAvailability(event.target.value);
-    }
   }
 
   protected changeQuantity(event: Event): void {
@@ -83,8 +80,8 @@ export class BookingSelectionComponent {
   protected submit(): void {
     const eventID = this.eventID();
     const quantity = this.quantity();
-    if (!eventID || !Number.isInteger(quantity) || quantity <= 0) {
-      this.error.set('Selecciona un evento e indica una cantidad mayor que cero.');
+    if (!eventID || !this.event() || !Number.isInteger(quantity) || quantity <= 0) {
+      this.error.set('No se pudo identificar el evento o la cantidad de entradas.');
       return;
     }
     if (this.checkingAvailability() || this.selectedAvailability() === null) {
@@ -92,7 +89,7 @@ export class BookingSelectionComponent {
       return;
     }
     if (this.selectedSoldOut()) {
-      this.error.set('El evento está agotado. Selecciona otro evento.');
+      this.error.set('El evento está agotado.');
       return;
     }
 
@@ -107,7 +104,7 @@ export class BookingSelectionComponent {
             return EMPTY;
           }
           if (event.available <= 0) {
-            this.error.set('El evento se agotó. Selecciona otro evento.');
+            this.error.set('El evento se agotó.');
             this.submitting.set(false);
             return EMPTY;
           }
@@ -126,35 +123,6 @@ export class BookingSelectionComponent {
         error: (error: HttpErrorResponse) => {
           this.error.set(error.error?.error ?? 'No se pudo crear la reserva.');
           this.submitting.set(false);
-        }
-      });
-  }
-
-  private checkAvailability(eventID: string): void {
-    this.selectedAvailability.set(null);
-    this.checkingAvailability.set(Boolean(eventID));
-    if (!eventID) {
-      return;
-    }
-
-    this.error.set(null);
-    this.eventsService
-      .getEvent(eventID)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (event) => {
-          if (this.eventID() !== eventID) {
-            return;
-          }
-          this.setAvailability(event.available);
-          this.checkingAvailability.set(false);
-        },
-        error: (error: HttpErrorResponse) => {
-          if (this.eventID() !== eventID) {
-            return;
-          }
-          this.error.set(error.error?.error ?? 'No se pudo comprobar la disponibilidad.');
-          this.checkingAvailability.set(false);
         }
       });
   }

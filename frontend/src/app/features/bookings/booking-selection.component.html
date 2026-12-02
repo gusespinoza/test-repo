@@ -1,26 +1,26 @@
 <section class="booking-page" aria-labelledby="booking-title">
   <p class="eyebrow">RESERVAS</p>
-  <h1 id="booking-title">Elige tus entradas</h1>
+  <h1 id="booking-title">Tus entradas</h1>
   <p class="intro">La reserva queda pendiente durante 10 minutos mientras completas el checkout.</p>
 
-  @if (loadingEvents()) {
-    <p class="message" aria-live="polite">Cargando eventos...</p>
-  } @else if (events().length === 0 && !error()) {
-    <p class="message">No hay eventos disponibles para reservar.</p>
-  } @else {
-    <form class="booking-form" (submit)="$event.preventDefault(); submit()">
-      <label for="event">Evento</label>
-      <select id="event" [value]="eventID()" (change)="changeEvent($event)" required>
-        <option value="" disabled>Selecciona un evento</option>
-        @for (event of events(); track event.id) {
-          <option [value]="event.id">{{ event.title }} · {{ event.venue }}</option>
-        }
-      </select>
+  @if (loadingEvent()) {
+    <p class="message" aria-live="polite">Cargando evento...</p>
+  } @else if (error() && !event()) {
+    <p class="error" role="alert">{{ error() }}</p>
+    <a class="back-link" routerLink="/events">Volver al listado de eventos</a>
+  } @else if (event(); as item) {
+    <article class="event-summary">
+      <p class="eyebrow">EVENTO SELECCIONADO</p>
+      <h2>{{ item.title }}</h2>
+      <p>{{ item.venue }}</p>
+      <p>{{ item.starts_at | date: 'fullDate' }} · {{ item.starts_at | date: 'shortTime' }}</p>
+    </article>
 
+    <form class="booking-form" (submit)="$event.preventDefault(); submit()">
       @if (checkingAvailability()) {
         <p class="availability-message" aria-live="polite">Comprobando disponibilidad...</p>
       } @else if (selectedSoldOut()) {
-        <p class="availability-message error" role="status">Agotado. Selecciona otro evento.</p>
+        <p class="availability-message error" role="status">Agotado.</p>
       } @else if (lowStock()) {
         <p class="availability-message low-stock" role="status">
           Últimas {{ selectedAvailability() }} entradas

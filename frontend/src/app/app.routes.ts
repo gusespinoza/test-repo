@@ -15,12 +15,13 @@ export const routes: Routes = [
       import('./features/events/event-detail.component').then((module) => module.EventDetailComponent)
   },
   {
-    path: 'bookings/new',
+    path: 'checkout/:id',
     loadComponent: () =>
       import('./features/bookings/booking-selection.component').then(
         (module) => module.BookingSelectionComponent
       )
   },
+  { path: 'bookings/new', pathMatch: 'full', redirectTo: 'events' },
   {
     path: 'bookings/:id',
     loadComponent: () =>

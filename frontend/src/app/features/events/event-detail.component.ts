@@ -57,6 +57,6 @@ export class EventDetailComponent {
     if (event.available <= 0) {
       return;
     }
-    void this.router.navigate(['/bookings/new'], { queryParams: { event_id: event.id } });
+    void this.router.navigate(['/checkout', event.id]);
   }
 }
