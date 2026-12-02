@@ -13,6 +13,10 @@ export interface EventDetail extends Event {
   available: number;
 }
 
+export interface EventListItem extends Event {
+  available: number;
+}
+
 export interface EventInput {
   title: string;
   description: string;
@@ -22,7 +26,7 @@ export interface EventInput {
 }
 
 export interface EventPage {
-  items: Event[];
+  items: EventListItem[];
   page: number;
   limit: number;
   total: number;

@@ -28,7 +28,7 @@ El esquema de autenticación crea `auth_users` y `auth_refresh_tokens`; el esque
 
 ## Eventos
 
-- `GET /api/events?page=1&limit=20` lista eventos con paginación (el límite máximo es 100).
+- `GET /api/events?page=1&limit=20` lista eventos con paginación (el límite máximo es 100) e incluye `available` para cada evento.
 - `GET /api/admin/events?page=1&limit=20` requiere rol `admin` y devuelve los eventos paginados con el total vendido en `sold`.
 - `GET /api/events/{id}` devuelve un evento.
 - `POST /api/events` y `PUT /api/events/{id}` requieren un JWT con rol `admin`.
