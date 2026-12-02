@@ -4,13 +4,14 @@ import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
+import { FeaturedEventsCarouselComponent } from './featured-events-carousel.component';
 import { EventPage } from './events.models';
 import { EventsService } from './events.service';
 
 @Component({
   selector: 'app-events-list',
   standalone: true,
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, RouterLink, FeaturedEventsCarouselComponent],
   templateUrl: './events-list.component.html',
   styleUrl: './events-list.component.css'
 })

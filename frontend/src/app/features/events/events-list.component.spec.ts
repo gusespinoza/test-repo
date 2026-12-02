@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
+import type { SwiperContainer } from 'swiper/element/bundle';
 
 import { EventListItem, EventPage } from './events.models';
 import { EventsListComponent } from './events-list.component';
@@ -50,10 +51,21 @@ describe('EventsListComponent cards', () => {
 
   it('uses the event ID as the deterministic image seed', () => {
     const host = render();
-    const image = host.querySelector('.event-image');
+    const image = host.querySelector('.event-card .event-image');
 
     expect(image?.getAttribute('src')).toBe('https://picsum.photos/seed/sold-out/600/400');
     expect(image?.getAttribute('loading')).toBe('lazy');
+  });
+
+  it('initializes the featured carousel with the requested Swiper effect and layout', () => {
+    const host = render();
+    const swiper = host.querySelector('swiper-container') as SwiperContainer;
+
+    expect(swiper.swiper.params.effect).toBe('coverflow');
+    expect(swiper.swiper.params.grabCursor).toBeTrue();
+    expect(swiper.swiper.params.centeredSlides).toBeTrue();
+    expect(swiper.swiper.params.slidesPerView).toBe('auto');
+    expect(swiper.swiper.params.loop).toBeTrue();
   });
 
   it('shows the hero, four featured events, and Tickets actions in the full listing', () => {

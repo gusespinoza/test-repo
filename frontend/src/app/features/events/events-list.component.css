@@ -67,24 +67,13 @@
   margin-bottom: 8px;
 }
 
-.featured-carousel {
-  display: flex;
-  gap: 18px;
-  overflow-x: auto;
-  padding: 4px 4px 16px;
-  scroll-snap-type: x mandatory;
-  scrollbar-color: var(--primary) var(--bg-dark);
-  scrollbar-width: thin;
-}
-
 .event-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 20px;
 }
 
-.event-card,
-.featured-card {
+.event-card {
   min-width: 0;
   overflow: hidden;
   border: 1px solid #ffffff1a;
@@ -98,16 +87,8 @@
   flex-direction: column;
 }
 
-.featured-card {
-  flex: 0 0 320px;
-  min-width: 300px;
-  scroll-snap-align: start;
-}
-
 .event-card:hover,
-.featured-card:hover,
-.event-card:focus-within,
-.featured-card:focus-within {
+.event-card:focus-within {
   transform: translateY(-5px);
   border-color: color-mix(in srgb, var(--primary) 55%, transparent);
   box-shadow: 0 16px 34px #00000055;
@@ -128,9 +109,7 @@
 }
 
 .event-card:hover .event-image,
-.featured-card:hover .event-image,
-.event-card:focus-within .event-image,
-.featured-card:focus-within .event-image {
+.event-card:focus-within .event-image {
   transform: scale(1.035);
 }
 
@@ -233,8 +212,7 @@
   box-shadow: 0 0 18px color-mix(in srgb, var(--primary) 48%, transparent);
 }
 
-.tickets-button:focus-visible,
-.featured-carousel:focus-visible {
+.tickets-button:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 3px;
 }
@@ -254,15 +232,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .featured-card {
-    flex-basis: calc(100vw - 64px);
-    min-width: 260px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .event-card,
-  .featured-card,
   .tickets-button,
   .event-image {
     transition: none;

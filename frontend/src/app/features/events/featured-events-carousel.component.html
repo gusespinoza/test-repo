@@ -1,0 +1,37 @@
+<swiper-container
+  #featuredSwiper
+  class="featured-swiper"
+  init="false"
+  role="region"
+  aria-label="Carrusel de eventos destacados">
+  @for (event of events; track event.id) {
+    <swiper-slide>
+      <article class="featured-card">
+        <a
+          class="event-image-link"
+          [routerLink]="['/events', event.id]"
+          [attr.aria-label]="event.title">
+          <img
+            class="event-image"
+            [src]="'https://picsum.photos/seed/' + event.id + '/600/400'"
+            alt=""
+            width="600"
+            height="400"
+            loading="lazy" />
+        </a>
+        <div class="event-content">
+          <div class="event-meta">
+            <span class="event-date">{{ event.starts_at | date: 'medium' }}</span>
+            @if (event.available <= 0) {
+              <span class="availability sold-out" role="status">Agotado</span>
+            } @else if (event.available < 50) {
+              <span class="availability low-stock" role="status">Últimas entradas</span>
+            }
+          </div>
+          <h2><a [routerLink]="['/events', event.id]">{{ event.title }}</a></h2>
+          <p>{{ event.venue }}</p>
+        </div>
+      </article>
+    </swiper-slide>
+  }
+</swiper-container>
