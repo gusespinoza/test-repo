@@ -13,7 +13,7 @@
       <p class="eyebrow">EVENTO SELECCIONADO</p>
       <h2>{{ item.title }}</h2>
       <p>{{ item.venue }}</p>
-      <p>{{ item.starts_at | date: 'fullDate' }} · {{ item.starts_at | date: 'shortTime' }}</p>
+      <p>{{ item.starts_at | date: 'fullDate' }} · {{ item.starts_at | date: 'HH:mm' }}</p>
     </article>
 
     <form class="booking-form" (submit)="$event.preventDefault(); submit()">

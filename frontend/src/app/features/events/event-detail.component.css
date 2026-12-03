@@ -65,6 +65,13 @@ dd {
   font-weight: 600;
 }
 
+.event-price {
+  color: var(--accent);
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .description {
   margin: 22px 0 0;
   color: var(--text-muted);

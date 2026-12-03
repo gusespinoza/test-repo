@@ -100,7 +100,11 @@
             @for (event of page.items; track event.id) {
               <tr>
                 <th scope="row">{{ event.title }}</th>
-                <td><time [attr.datetime]="event.starts_at">{{ event.starts_at | date: 'medium' }}</time></td>
+                <td>
+                  <time [attr.datetime]="event.starts_at">
+                    {{ event.starts_at | date: 'mediumDate' }} · {{ event.starts_at | date: 'HH:mm' }}
+                  </time>
+                </td>
                 <td>{{ event.capacity }}</td>
                 <td>{{ event.sold }}</td>
               </tr>

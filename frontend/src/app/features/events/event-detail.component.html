@@ -9,7 +9,9 @@
     <article class="event-detail">
       <p class="eyebrow">DETALLE DEL EVENTO</p>
       <h1 id="event-title">{{ item.title }}</h1>
-      <p class="event-meta">{{ item.starts_at | date: 'fullDate' }} · {{ item.starts_at | date: 'shortTime' }}</p>
+      <p class="event-meta">
+        {{ item.starts_at | date: 'fullDate' }} · {{ item.starts_at | date: 'HH:mm' }}
+      </p>
       <dl>
         <div>
           <dt>Lugar</dt>
@@ -18,6 +20,10 @@
         <div>
           <dt>Capacidad</dt>
           <dd>{{ item.capacity }} lugares</dd>
+        </div>
+        <div>
+          <dt>Precio</dt>
+          <dd class="event-price">{{ item.price | currency: 'CLP':'symbol-narrow' }}</dd>
         </div>
       </dl>
       @if (item.available <= 0) {

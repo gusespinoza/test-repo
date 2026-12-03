@@ -51,7 +51,9 @@
             </a>
             <div class="event-content">
               <div class="event-meta">
-                <span class="event-date">{{ event.starts_at | date: 'medium' }}</span>
+                <span class="event-date">
+                  {{ event.starts_at | date: 'mediumDate' }} · {{ event.starts_at | date: 'HH:mm' }}
+                </span>
                 @if (event.available <= 0) {
                   <span class="availability sold-out" role="status">Agotado</span>
                 } @else if (event.available < 50) {

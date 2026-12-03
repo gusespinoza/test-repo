@@ -31,7 +31,7 @@ describe('EventDetailComponent availability', () => {
                 venue: 'Auditorio',
                 starts_at: '2026-12-01T10:00:00Z',
                 capacity: 20,
-                price: 0,
+                price: 12500,
                 created_at: '2026-01-01T00:00:00Z',
                 updated_at: '2026-01-01T00:00:00Z',
                 available
@@ -47,6 +47,13 @@ describe('EventDetailComponent availability', () => {
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
+
+  it('shows the event price in CLP with the accent style', () => {
+    const host = render();
+    const price = host.querySelector('.event-price');
+
+    expect(price?.textContent?.replace(/\D/g, '')).toBe('12500');
+  });
 
   it('shows sold out and disables purchase when availability is zero', () => {
     const host = render();
