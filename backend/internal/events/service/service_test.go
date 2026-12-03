@@ -93,12 +93,37 @@ func TestCreateValidatesAndNormalizesInput(t *testing.T) {
 		Venue:    "  Main Hall ",
 		StartsAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 		Capacity: 50,
+		Price:    12500,
 	}
 	if _, err := service.Create(context.Background(), input); err != nil {
 		t.Fatalf("create event: %v", err)
 	}
 	if repository.input.Title != "Conference" || repository.input.Venue != "Main Hall" {
 		t.Fatalf("input was not normalized: %+v", repository.input)
+	}
+	if repository.input.Price != 12500 {
+		t.Fatalf("price was not preserved: %d", repository.input.Price)
+	}
+}
+
+func TestUpdatePreservesPrice(t *testing.T) {
+	t.Parallel()
+
+	repository := &fakeRepository{}
+	input := domain.EventInput{
+		Title:    "Conference",
+		Venue:    "Main Hall",
+		StartsAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
+		Capacity: 50,
+		Price:    12500,
+	}
+
+	_, err := New(repository).Update(context.Background(), "event-id", input)
+	if !errors.Is(err, domain.ErrEventNotFound) {
+		t.Fatalf("expected not found from fake repository, got %v", err)
+	}
+	if !repository.updateCall || repository.input.Price != input.Price {
+		t.Fatalf("update did not receive price: called=%t input=%+v", repository.updateCall, repository.input)
 	}
 }
 
@@ -120,6 +145,9 @@ func TestCreateAndUpdateRequireValidEventFields(t *testing.T) {
 		},
 		"negative capacity": {
 			Title: "Conference", Venue: "Hall", StartsAt: time.Now(), Capacity: -1,
+		},
+		"negative price": {
+			Title: "Conference", Venue: "Hall", StartsAt: time.Now(), Capacity: 1, Price: -1,
 		},
 	}
 

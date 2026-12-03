@@ -110,6 +110,6 @@ export class AdminEventsComponent {
   }
 
   private emptyDraft(): EventInput {
-    return { title: '', description: '', venue: '', starts_at: '', capacity: 1 };
+    return { title: '', description: '', venue: '', starts_at: '', capacity: 1, price: 0 };
   }
 }

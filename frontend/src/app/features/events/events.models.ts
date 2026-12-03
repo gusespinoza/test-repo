@@ -5,6 +5,7 @@ export interface Event {
   venue: string;
   starts_at: string;
   capacity: number;
+  price: number;
   created_at: string;
   updated_at: string;
 }
@@ -23,6 +24,7 @@ export interface EventInput {
   venue: string;
   starts_at: string;
   capacity: number;
+  price: number;
 }
 
 export interface EventPage {

@@ -74,7 +74,7 @@ func (s *Service) Update(ctx context.Context, id string, input domain.EventInput
 func validate(input domain.EventInput) (domain.EventInput, error) {
 	input.Title = strings.TrimSpace(input.Title)
 	input.Venue = strings.TrimSpace(input.Venue)
-	if input.Title == "" || input.Venue == "" || input.StartsAt.IsZero() || input.Capacity <= 0 {
+	if input.Title == "" || input.Venue == "" || input.StartsAt.IsZero() || input.Capacity <= 0 || input.Price < 0 {
 		return domain.EventInput{}, domain.ErrInvalidEvent
 	}
 	return input, nil

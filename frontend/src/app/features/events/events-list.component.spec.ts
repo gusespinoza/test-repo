@@ -57,6 +57,15 @@ describe('EventsListComponent cards', () => {
     expect(image?.getAttribute('loading')).toBe('lazy');
   });
 
+  it('shows the event price in the listing and the featured card links to its detail', () => {
+    const host = render();
+    const featuredCard = host.querySelector('.featured-card-link');
+
+    expect(host.querySelector('.event-card .event-price')?.textContent?.replace(/\D/g, '')).toBe('12500');
+    expect(featuredCard?.getAttribute('href')).toBe('/events/sold-out');
+    expect(featuredCard?.querySelector('.event-price')?.textContent?.replace(/\D/g, '')).toBe('12500');
+  });
+
   it('initializes the featured carousel with the requested Swiper effect and layout', () => {
     const host = render();
     const swiper = host.querySelector('swiper-container') as SwiperContainer;
@@ -92,6 +101,7 @@ function createEvent(id: string, available: number): EventListItem {
     venue: 'Auditorio',
     starts_at: '2026-12-01T10:00:00Z',
     capacity: 100,
+    price: 12500,
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
     available

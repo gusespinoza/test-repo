@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import {
   AfterViewInit,
   Component,
@@ -17,7 +17,7 @@ register();
 @Component({
   selector: 'app-featured-events-carousel',
   standalone: true,
-  imports: [DatePipe, RouterLink],
+  imports: [CurrencyPipe, DatePipe, RouterLink],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: './featured-events-carousel.component.html',
   styleUrl: './featured-events-carousel.component.css'

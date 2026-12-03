@@ -138,6 +138,13 @@
   text-decoration: underline;
 }
 
+.event-price {
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .event-content p {
   color: var(--text-muted);
   font-size: 12px;

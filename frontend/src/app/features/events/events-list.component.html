@@ -59,6 +59,7 @@
                 }
               </div>
               <h2><a [routerLink]="['/events', event.id]">{{ event.title }}</a></h2>
+              <span class="event-price">{{ event.price | currency: 'CLP':'symbol-narrow' }}</span>
               <p>{{ event.venue }}</p>
               <div class="event-footer">
                 <span class="capacity">{{ event.capacity }} lugares</span>

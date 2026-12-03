@@ -44,6 +44,16 @@
               step="1"
               required />
           </label>
+          <label>
+            Precio (CLP)
+            <input
+              name="price"
+              type="number"
+              [(ngModel)]="draft.price"
+              min="0"
+              step="1"
+              required />
+          </label>
           <label class="description-field">
             Descripción
             <textarea name="description" [(ngModel)]="draft.description" rows="3"></textarea>

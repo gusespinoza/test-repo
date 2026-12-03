@@ -23,7 +23,7 @@ func (r *PostgresRepository) List(ctx context.Context, offset, limit int) ([]dom
 	}
 
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT id::text, title, description, venue, starts_at, capacity, created_at, updated_at,
+		SELECT id::text, title, description, venue, starts_at, capacity, price, created_at, updated_at,
 		       capacity - sold AS available
 		FROM events
 		ORDER BY starts_at ASC, id ASC
@@ -55,7 +55,7 @@ func (r *PostgresRepository) ListAdmin(ctx context.Context, offset, limit int) (
 	}
 
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT id::text, title, description, venue, starts_at, capacity, created_at, updated_at, sold
+		SELECT id::text, title, description, venue, starts_at, capacity, price, created_at, updated_at, sold
 		FROM events
 		ORDER BY starts_at ASC, id ASC
 		LIMIT $1 OFFSET $2
@@ -81,7 +81,7 @@ func (r *PostgresRepository) ListAdmin(ctx context.Context, offset, limit int) (
 
 func (r *PostgresRepository) FindByID(ctx context.Context, id string) (domain.EventDetail, error) {
 	event, err := scanEventDetail(r.db.QueryRowContext(ctx, `
-		SELECT id::text, title, description, venue, starts_at, capacity, created_at, updated_at,
+		SELECT id::text, title, description, venue, starts_at, capacity, price, created_at, updated_at,
 		       capacity - sold AS available
 		FROM events
 		WHERE id = $1::uuid
@@ -94,20 +94,20 @@ func (r *PostgresRepository) FindByID(ctx context.Context, id string) (domain.Ev
 
 func (r *PostgresRepository) Create(ctx context.Context, input domain.EventInput) (domain.Event, error) {
 	event, err := scanEvent(r.db.QueryRowContext(ctx, `
-		INSERT INTO events (title, description, venue, starts_at, capacity)
-		VALUES ($1, $2, $3, $4, $5)
-		RETURNING id::text, title, description, venue, starts_at, capacity, created_at, updated_at
-	`, input.Title, input.Description, input.Venue, input.StartsAt, input.Capacity))
+		INSERT INTO events (title, description, venue, starts_at, capacity, price)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		RETURNING id::text, title, description, venue, starts_at, capacity, price, created_at, updated_at
+	`, input.Title, input.Description, input.Venue, input.StartsAt, input.Capacity, input.Price))
 	return event, err
 }
 
 func (r *PostgresRepository) Update(ctx context.Context, id string, input domain.EventInput) (domain.Event, error) {
 	event, err := scanEvent(r.db.QueryRowContext(ctx, `
 		UPDATE events
-		SET title = $2, description = $3, venue = $4, starts_at = $5, capacity = $6, updated_at = now()
+		SET title = $2, description = $3, venue = $4, starts_at = $5, capacity = $6, price = $7, updated_at = now()
 		WHERE id = $1::uuid
-		RETURNING id::text, title, description, venue, starts_at, capacity, created_at, updated_at
-	`, id, input.Title, input.Description, input.Venue, input.StartsAt, input.Capacity))
+		RETURNING id::text, title, description, venue, starts_at, capacity, price, created_at, updated_at
+	`, id, input.Title, input.Description, input.Venue, input.StartsAt, input.Capacity, input.Price))
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.Event{}, domain.ErrEventNotFound
 	}
@@ -127,6 +127,7 @@ func scanEvent(row scanner) (domain.Event, error) {
 		&event.Venue,
 		&event.StartsAt,
 		&event.Capacity,
+		&event.Price,
 		&event.CreatedAt,
 		&event.UpdatedAt,
 	)
@@ -142,6 +143,7 @@ func scanEventDetail(row scanner) (domain.EventDetail, error) {
 		&event.Venue,
 		&event.StartsAt,
 		&event.Capacity,
+		&event.Price,
 		&event.CreatedAt,
 		&event.UpdatedAt,
 		&event.Available,
@@ -158,6 +160,7 @@ func scanEventListItem(row scanner) (domain.EventListItem, error) {
 		&event.Venue,
 		&event.StartsAt,
 		&event.Capacity,
+		&event.Price,
 		&event.CreatedAt,
 		&event.UpdatedAt,
 		&event.Available,
@@ -174,6 +177,7 @@ func scanAdminEvent(row scanner) (domain.AdminEvent, error) {
 		&event.Venue,
 		&event.StartsAt,
 		&event.Capacity,
+		&event.Price,
 		&event.CreatedAt,
 		&event.UpdatedAt,
 		&event.Sold,

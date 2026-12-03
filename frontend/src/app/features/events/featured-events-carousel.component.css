@@ -31,6 +31,14 @@ swiper-slide {
   height: auto;
 }
 
+.featured-card-link {
+  display: block;
+  height: 100%;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+
 .featured-card {
   height: 100%;
   overflow: hidden;
@@ -82,22 +90,21 @@ swiper-slide {
 }
 
 .event-content h2 {
+  color: var(--text-main);
   font-size: 16px;
   font-weight: 650;
-}
-
-.event-content h2 a {
-  color: var(--text-main);
-  text-decoration: none;
-}
-
-.event-content h2 a:hover {
-  text-decoration: underline;
 }
 
 .event-content p {
   color: var(--text-muted);
   font-size: 12px;
+}
+
+.event-price {
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .event-meta {

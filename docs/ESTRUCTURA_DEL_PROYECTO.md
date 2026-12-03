@@ -1,5 +1,15 @@
 # Estructura del proyecto
 
+Este documento describe la estructura vigente del repositorio. Debe revisarse y actualizarse en cada cambio que añada, elimine o reorganice archivos, módulos, scripts o documentación relevante.
+
+## Regla de mantenimiento
+
+- Cuando se añada una carpeta o archivo importante, incluirlo en el árbol o describir su responsabilidad.
+- Cuando se elimine o renombre código, retirar cualquier referencia obsoleta de este documento y del README.
+- Cuando cambien las dependencias o versiones, actualizar los requisitos de instalación.
+- Cuando cambien las variables de entorno, Docker Compose, esquemas SQL o comandos de inicio, actualizar el README y esta sección.
+- Los artefactos generados (`node_modules/`, `dist/`, datos locales y temporales) no forman parte del árbol fuente documentado.
+
 ## Resumen
 
 Este repositorio es la base de un sistema de tickets con un frontend Angular y un backend Go organizado como monolito modular. PostgreSQL almacena las cuentas, sus roles, los eventos y las órdenes; Redis mantiene los tokens JWT revocados, los contadores de intentos de login y las retenciones temporales de entradas.
@@ -12,8 +22,11 @@ Durante el desarrollo, Angular sirve la aplicación en el puerto `4200` y reenv�
 .
 ├── backend/
 │   ├── main.go
+│   ├── main_test.go
+│   ├── hash.go
 │   ├── go.mod
 │   ├── go.sum
+│   ├── seed_events.sql
 │   └── internal/
 │       ├── auth/
 │       │   ├── domain/
@@ -47,6 +60,8 @@ Durante el desarrollo, Angular sirve la aplicación en el puerto `4200` y reenv�
 │           ├── handlers/
 │           │   ├── handler.go
 │           │   └── handler_test.go
+│           ├── integration/
+│           │   └── events_integration_test.go
 │           ├── repository/
 │           │   ├── postgres.go
 │           │   └── schema.sql
@@ -57,7 +72,8 @@ Durante el desarrollo, Angular sirve la aplicación en el puerto `4200` y reenv�
 │           ├── domain/
 │           │   └── booking.go
 │           ├── handlers/
-│           │   └── handler.go
+│           │   ├── handler.go
+│           │   └── handler_test.go
 │           ├── integration/
 │           │   └── bookings_integration_test.go
 │           ├── repository/
@@ -65,17 +81,28 @@ Durante el desarrollo, Angular sirve la aplicación en el puerto `4200` y reenv�
 │           │   ├── redis_reservations.go
 │           │   └── schema.sql
 │           └── service/
-│               └── service.go
+│               ├── service.go
+│               └── service_test.go
 ├── frontend/
 │   ├── angular.json
 │   ├── package.json
 │   ├── package-lock.json
 │   ├── proxy.conf.json
+│   ├── vercel.json
+│   ├── tsconfig.app.json
+│   ├── tsconfig.json
+│   ├── tsconfig.spec.json
 │   ├── public/
 │   │   └── favicon.ico
 │   └── src/
 │       ├── app/
 │       │   ├── features/
+│       │   │   ├── admin/
+│       │   │   │   ├── admin-bookings.component.ts
+│       │   │   │   ├── admin-bookings.component.html
+│       │   │   │   ├── admin-events.component.ts
+│       │   │   │   ├── admin-events.component.html
+│       │   │   │   └── admin.css
 │       │   │   ├── bookings/
 │       │   │   │   ├── booking-checkout.component.ts
 │       │   │   │   ├── booking-checkout.component.html
@@ -93,9 +120,14 @@ Durante el desarrollo, Angular sirve la aplicación en el puerto `4200` y reenv�
 │       │   │       ├── events-list.component.css
 │       │   │       ├── event-detail.component.ts
 │       │   │       ├── event-detail.component.html
-│       │   │       └── event-detail.component.css
+│       │   │       ├── event-detail.component.css
+│       │   │       ├── featured-events-carousel.component.ts
+│       │   │       ├── featured-events-carousel.component.html
+│       │   │       └── featured-events-carousel.component.css
 │       │   ├── core/
 │       │   │   └── auth/
+│       │   │       ├── admin.guard.ts
+│       │   │       ├── admin.guard.spec.ts
 │       │   │       ├── auth.interceptor.ts
 │       │   │       ├── auth.interceptor.spec.ts
 │       │   │       ├── auth.models.ts
@@ -110,6 +142,9 @@ Durante el desarrollo, Angular sirve la aplicación en el puerto `4200` y reenv�
 │       └── styles.css
 ├── docs/
 │   └── ESTRUCTURA_DEL_PROYECTO.md
+├── .github/
+│   └── workflows/
+│       └── backend.yml
 ├── .env.example
 ├── .gitignore
 ├── docker-compose.yml
