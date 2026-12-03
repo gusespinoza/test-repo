@@ -17,6 +17,7 @@ describe('BookingCheckoutComponent payment', () => {
       id: 'booking-1',
       user_id: 'user-1',
       event_id: 'event-1',
+      ticket_type_id: 'ticket-type-1',
       quantity: 2,
       status: 'pending',
       idempotency_key: 'key-1',

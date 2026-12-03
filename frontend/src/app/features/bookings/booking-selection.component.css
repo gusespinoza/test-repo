@@ -69,6 +69,12 @@ h1 {
   font-size: 13px;
 }
 
+.event-summary .selected-ticket-type {
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 700;
+}
+
 label {
   margin-top: 5px;
   color: var(--text-main);

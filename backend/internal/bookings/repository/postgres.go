@@ -44,18 +44,28 @@ func (r *PostgresRepository) CreatePending(
 	}
 	defer tx.Rollback()
 
+	var ticketTypeID, eventID, ticketTypeName string
 	var capacity, sold int
-	err = tx.QueryRowContext(ctx, `
-		SELECT capacity, sold
-		FROM events
-		WHERE id = $1::uuid
-		FOR UPDATE
-	`, input.EventID).Scan(&capacity, &sold)
+	if input.TicketTypeID != "" {
+		err = tx.QueryRowContext(ctx, `
+			SELECT id::text, event_id::text, name, capacity, sold
+			FROM ticket_types
+			WHERE id = $1::uuid
+			FOR UPDATE
+		`, input.TicketTypeID).Scan(&ticketTypeID, &eventID, &ticketTypeName, &capacity, &sold)
+	} else {
+		err = tx.QueryRowContext(ctx, `
+			SELECT id::text, event_id::text, name, capacity, sold
+			FROM ticket_types
+			WHERE event_id = $1::uuid AND name = 'General'
+			FOR UPDATE
+		`, input.EventID).Scan(&ticketTypeID, &eventID, &ticketTypeName, &capacity, &sold)
+	}
 	if errors.Is(err, sql.ErrNoRows) {
-		return domain.Order{}, domain.ErrEventNotFound
+		return domain.Order{}, domain.ErrTicketTypeNotFound
 	}
 	if err != nil {
-		return domain.Order{}, fmt.Errorf("bloquear evento para reservar: %w", err)
+		return domain.Order{}, fmt.Errorf("bloquear tipo de entrada para reservar: %w", err)
 	}
 	existing, err = findByIdempotencyKeyTx(ctx, tx, userID, input.IdempotencyKey)
 	if err != nil {
@@ -76,7 +86,8 @@ func (r *PostgresRepository) CreatePending(
 	order := domain.Order{
 		ID:             orderID,
 		UserID:         userID,
-		EventID:        input.EventID,
+		EventID:        eventID,
+		TicketTypeID:   ticketTypeID,
 		Quantity:       input.Quantity,
 		Status:         domain.StatusPending,
 		IdempotencyKey: input.IdempotencyKey,
@@ -86,7 +97,9 @@ func (r *PostgresRepository) CreatePending(
 
 	if err := r.reservations.reserve(
 		ctx,
-		input.EventID,
+		order.TicketTypeID,
+		order.EventID,
+		ticketTypeName == "General",
 		orderID,
 		input.Quantity,
 		sold,
@@ -98,15 +111,15 @@ func (r *PostgresRepository) CreatePending(
 
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO orders (
-			id, user_id, event_id, quantity, status, idempotency_key, expires_at, created_at
+			id, user_id, event_id, ticket_type_id, quantity, status, idempotency_key, expires_at, created_at
 		)
-		VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, $8)
-	`, order.ID, order.UserID, order.EventID, order.Quantity, order.Status, order.IdempotencyKey, order.ExpiresAt, order.CreatedAt)
+		VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7, $8, $9)
+	`, order.ID, order.UserID, order.EventID, order.TicketTypeID, order.Quantity, order.Status, order.IdempotencyKey, order.ExpiresAt, order.CreatedAt)
 	if err != nil {
 		if rollbackErr := tx.Rollback(); rollbackErr != nil && !errors.Is(rollbackErr, sql.ErrTxDone) {
 			err = errors.Join(err, fmt.Errorf("revertir reserva: %w", rollbackErr))
 		}
-		releaseErr := r.reservations.release(ctx, order.EventID, order.ID)
+		releaseErr := r.reservations.release(ctx, order.TicketTypeID, order.EventID, order.ID)
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 			existing, lookupErr := r.findByIdempotencyKey(ctx, userID, input.IdempotencyKey)
@@ -119,14 +132,14 @@ func (r *PostgresRepository) CreatePending(
 	}
 	if err := tx.Commit(); err != nil {
 		commitErr := fmt.Errorf("confirmar transacción de reserva: %w", err)
-		return domain.Order{}, r.releaseAfterFailure(ctx, order.EventID, order.ID, commitErr)
+		return domain.Order{}, r.releaseAfterFailure(ctx, order.TicketTypeID, order.EventID, order.ID, commitErr)
 	}
 	return order, nil
 }
 
 func (r *PostgresRepository) FindByID(ctx context.Context, id string) (domain.Order, error) {
 	order, err := scanOrder(r.db.QueryRowContext(ctx, `
-		SELECT id::text, user_id::text, event_id::text, quantity, status,
+		SELECT id::text, user_id::text, event_id::text, ticket_type_id::text, quantity, status,
 		       idempotency_key, expires_at, created_at
 		FROM orders
 		WHERE id = $1::uuid
@@ -147,7 +160,7 @@ func (r *PostgresRepository) ListAll(ctx context.Context, offset, limit int) ([]
 	}
 
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT o.id::text, o.user_id::text, o.event_id::text, o.quantity, o.status,
+		SELECT o.id::text, o.user_id::text, o.event_id::text, o.ticket_type_id::text, o.quantity, o.status,
 		       o.idempotency_key, o.expires_at, o.created_at, u.email, e.title
 		FROM orders AS o
 		JOIN auth_users AS u ON u.id = o.user_id
@@ -182,7 +195,7 @@ func (r *PostgresRepository) Confirm(ctx context.Context, userID, id string) (do
 	defer tx.Rollback()
 
 	order, err := scanOrder(tx.QueryRowContext(ctx, `
-		SELECT id::text, user_id::text, event_id::text, quantity, status,
+		SELECT id::text, user_id::text, event_id::text, ticket_type_id::text, quantity, status,
 		       idempotency_key, expires_at, created_at
 		FROM orders
 		WHERE id = $1::uuid
@@ -202,7 +215,7 @@ func (r *PostgresRepository) Confirm(ctx context.Context, userID, id string) (do
 		if err := tx.Commit(); err != nil {
 			return domain.Order{}, fmt.Errorf("cerrar transacción de confirmación: %w", err)
 		}
-		if err := r.reservations.release(ctx, order.EventID, order.ID); err != nil {
+		if err := r.reservations.release(ctx, order.TicketTypeID, order.EventID, order.ID); err != nil {
 			return order, err
 		}
 		return order, nil
@@ -211,7 +224,7 @@ func (r *PostgresRepository) Confirm(ctx context.Context, userID, id string) (do
 		if err := tx.Commit(); err != nil {
 			return domain.Order{}, fmt.Errorf("cerrar transacción de reserva cancelada: %w", err)
 		}
-		if err := r.reservations.release(ctx, order.EventID, order.ID); err != nil {
+		if err := r.reservations.release(ctx, order.TicketTypeID, order.EventID, order.ID); err != nil {
 			return order, err
 		}
 		return domain.Order{}, domain.ErrBookingConflict
@@ -223,15 +236,15 @@ func (r *PostgresRepository) Confirm(ctx context.Context, userID, id string) (do
 	var capacity, sold int
 	err = tx.QueryRowContext(ctx, `
 		SELECT capacity, sold
-		FROM events
+		FROM ticket_types
 		WHERE id = $1::uuid
 		FOR UPDATE
-	`, order.EventID).Scan(&capacity, &sold)
+	`, order.TicketTypeID).Scan(&capacity, &sold)
 	if errors.Is(err, sql.ErrNoRows) {
-		return domain.Order{}, domain.ErrEventNotFound
+		return domain.Order{}, domain.ErrTicketTypeNotFound
 	}
 	if err != nil {
-		return domain.Order{}, fmt.Errorf("bloquear evento para confirmar: %w", err)
+		return domain.Order{}, fmt.Errorf("bloquear tipo de entrada para confirmar: %w", err)
 	}
 	expired := !order.ExpiresAt.After(time.Now().UTC())
 	if expired || order.Quantity > capacity-sold {
@@ -244,7 +257,7 @@ func (r *PostgresRepository) Confirm(ctx context.Context, userID, id string) (do
 		if err := tx.Commit(); err != nil {
 			return domain.Order{}, fmt.Errorf("confirmar cancelación de reserva: %w", err)
 		}
-		if err := r.reservations.release(ctx, order.EventID, order.ID); err != nil {
+		if err := r.reservations.release(ctx, order.TicketTypeID, order.EventID, order.ID); err != nil {
 			return domain.Order{}, err
 		}
 		if expired {
@@ -254,8 +267,8 @@ func (r *PostgresRepository) Confirm(ctx context.Context, userID, id string) (do
 	}
 
 	if _, err := tx.ExecContext(ctx, `
-		UPDATE events SET sold = sold + $2 WHERE id = $1::uuid
-	`, order.EventID, order.Quantity); err != nil {
+		UPDATE ticket_types SET sold = sold + $2 WHERE id = $1::uuid
+	`, order.TicketTypeID, order.Quantity); err != nil {
 		return domain.Order{}, fmt.Errorf("actualizar entradas vendidas: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `
@@ -267,7 +280,7 @@ func (r *PostgresRepository) Confirm(ctx context.Context, userID, id string) (do
 	if err := tx.Commit(); err != nil {
 		return domain.Order{}, fmt.Errorf("confirmar transacción de reserva: %w", err)
 	}
-	if err := r.reservations.release(ctx, order.EventID, order.ID); err != nil {
+	if err := r.reservations.release(ctx, order.TicketTypeID, order.EventID, order.ID); err != nil {
 		return order, err
 	}
 	return order, nil
@@ -281,7 +294,7 @@ func (r *PostgresRepository) Cancel(ctx context.Context, userID, id string) (dom
 	defer tx.Rollback()
 
 	order, err := scanOrder(tx.QueryRowContext(ctx, `
-		SELECT id::text, user_id::text, event_id::text, quantity, status,
+		SELECT id::text, user_id::text, event_id::text, ticket_type_id::text, quantity, status,
 		       idempotency_key, expires_at, created_at
 		FROM orders
 		WHERE id = $1::uuid
@@ -306,17 +319,17 @@ func (r *PostgresRepository) Cancel(ctx context.Context, userID, id string) (dom
 	} else if order.Status == domain.StatusConfirmed {
 		var sold int
 		if err := tx.QueryRowContext(ctx, `
-			SELECT sold FROM events WHERE id = $1::uuid FOR UPDATE
-		`, order.EventID).Scan(&sold); err != nil {
-			return domain.Order{}, fmt.Errorf("bloquear evento para cancelar: %w", err)
+			SELECT sold FROM ticket_types WHERE id = $1::uuid FOR UPDATE
+		`, order.TicketTypeID).Scan(&sold); err != nil {
+			return domain.Order{}, fmt.Errorf("bloquear tipo de entrada para cancelar: %w", err)
 		}
 		if sold < order.Quantity {
 			return domain.Order{}, fmt.Errorf("ventas inconsistentes al cancelar orden %s", order.ID)
 		}
 		if _, err := tx.ExecContext(ctx, `
-			UPDATE events SET sold = sold - $2 WHERE id = $1::uuid
-		`, order.EventID, order.Quantity); err != nil {
-			return domain.Order{}, fmt.Errorf("liberar entradas vendidas: %w", err)
+			UPDATE ticket_types SET sold = sold - $2 WHERE id = $1::uuid
+		`, order.TicketTypeID, order.Quantity); err != nil {
+			return domain.Order{}, fmt.Errorf("liberar entradas vendidas del tipo: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE orders SET status = $2 WHERE id = $1::uuid
@@ -328,7 +341,7 @@ func (r *PostgresRepository) Cancel(ctx context.Context, userID, id string) (dom
 	if err := tx.Commit(); err != nil {
 		return domain.Order{}, fmt.Errorf("confirmar transacción de cancelación: %w", err)
 	}
-	if err := r.reservations.release(ctx, order.EventID, order.ID); err != nil {
+	if err := r.reservations.release(ctx, order.TicketTypeID, order.EventID, order.ID); err != nil {
 		return order, err
 	}
 	return order, nil
@@ -339,7 +352,7 @@ func (r *PostgresRepository) findByIdempotencyKey(
 	userID, key string,
 ) (*domain.Order, error) {
 	order, err := scanOrder(r.db.QueryRowContext(ctx, `
-		SELECT id::text, user_id::text, event_id::text, quantity, status,
+		SELECT id::text, user_id::text, event_id::text, ticket_type_id::text, quantity, status,
 		       idempotency_key, expires_at, created_at
 		FROM orders
 		WHERE user_id = $1::uuid AND idempotency_key = $2
@@ -359,7 +372,7 @@ func findByIdempotencyKeyTx(
 	userID, key string,
 ) (*domain.Order, error) {
 	order, err := scanOrder(tx.QueryRowContext(ctx, `
-		SELECT id::text, user_id::text, event_id::text, quantity, status,
+		SELECT id::text, user_id::text, event_id::text, ticket_type_id::text, quantity, status,
 		       idempotency_key, expires_at, created_at
 		FROM orders
 		WHERE user_id = $1::uuid AND idempotency_key = $2
@@ -375,10 +388,10 @@ func findByIdempotencyKeyTx(
 
 func (r *PostgresRepository) releaseAfterFailure(
 	ctx context.Context,
-	eventID, reservationID string,
+	ticketTypeID, eventID, reservationID string,
 	cause error,
 ) error {
-	if err := r.reservations.release(ctx, eventID, reservationID); err != nil {
+	if err := r.reservations.release(ctx, ticketTypeID, eventID, reservationID); err != nil {
 		return errors.Join(cause, err)
 	}
 	return cause
@@ -395,6 +408,7 @@ func scanOrder(row scanner) (domain.Order, error) {
 		&order.ID,
 		&order.UserID,
 		&order.EventID,
+		&order.TicketTypeID,
 		&order.Quantity,
 		&status,
 		&order.IdempotencyKey,
@@ -412,6 +426,7 @@ func scanAdminBooking(row scanner) (domain.AdminBooking, error) {
 		&booking.ID,
 		&booking.UserID,
 		&booking.EventID,
+		&booking.TicketTypeID,
 		&booking.Quantity,
 		&status,
 		&booking.IdempotencyKey,

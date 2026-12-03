@@ -21,11 +21,41 @@
           <dt>Capacidad</dt>
           <dd>{{ item.capacity }} lugares</dd>
         </div>
-        <div>
-          <dt>Precio</dt>
-          <dd class="event-price">{{ item.price | currency: 'CLP':'symbol-narrow' }}</dd>
-        </div>
       </dl>
+      @if (item.ticket_types?.length) {
+        <section class="ticket-types" aria-labelledby="ticket-types-title">
+          <h2 id="ticket-types-title">Tipos de entrada</h2>
+          <ul>
+            @for (ticketType of item.ticket_types; track ticketType.id) {
+              @let available = ticketType.capacity - ticketType.sold;
+              <li class="ticket-type">
+                <div class="ticket-info">
+                  <h3>{{ ticketType.name }}</h3>
+                  <p class="event-price">{{ ticketType.price | currency: 'CLP':'symbol-narrow' }}</p>
+                  <p class="ticket-availability">
+                    {{ available > 0 ? available + ' disponibles' : 'Agotado' }}
+                  </p>
+                </div>
+                <button
+                  class="purchase-button"
+                  type="button"
+                  [disabled]="available <= 0"
+                  (click)="selectTicketType(item, ticketType)">
+                  {{ available <= 0 ? 'Agotado' : 'Seleccionar' }}
+                </button>
+              </li>
+            }
+          </ul>
+        </section>
+      } @else {
+        <button
+          class="purchase-button"
+          type="button"
+          [disabled]="item.available <= 0"
+          (click)="buyTickets(item)">
+          {{ item.available <= 0 ? 'Agotado' : 'Comprar entradas' }}
+        </button>
+      }
       @if (item.available <= 0) {
         <p class="availability sold-out" role="status">Agotado</p>
       } @else if (item.available < 10) {
@@ -34,13 +64,6 @@
       @if (item.description) {
         <p class="description">{{ item.description }}</p>
       }
-      <button
-        class="purchase-button"
-        type="button"
-        [disabled]="item.available <= 0"
-        (click)="buyTickets(item)">
-        {{ item.available <= 0 ? 'Agotado' : 'Comprar entradas' }}
-      </button>
     </article>
   }
 </section>

@@ -6,14 +6,15 @@ import (
 )
 
 var (
-	ErrInvalidBooking   = errors.New("reserva inválida")
-	ErrEventNotFound    = errors.New("evento no encontrado")
-	ErrBookingNotFound  = errors.New("reserva no encontrada")
-	ErrBookingConflict  = errors.New("reserva en conflicto")
-	ErrBookingExpired   = errors.New("reserva expirada")
-	ErrForbidden        = errors.New("sin permiso para acceder a la reserva")
-	ErrRedisUnavailable = errors.New("servicio de reservas no disponible")
-	ErrInvalidPageRange = errors.New("paginación inválida")
+	ErrInvalidBooking     = errors.New("reserva inválida")
+	ErrEventNotFound      = errors.New("evento no encontrado")
+	ErrTicketTypeNotFound = errors.New("tipo de entrada no encontrado")
+	ErrBookingNotFound    = errors.New("reserva no encontrada")
+	ErrBookingConflict    = errors.New("reserva en conflicto")
+	ErrBookingExpired     = errors.New("reserva expirada")
+	ErrForbidden          = errors.New("sin permiso para acceder a la reserva")
+	ErrRedisUnavailable   = errors.New("servicio de reservas no disponible")
+	ErrInvalidPageRange   = errors.New("paginación inválida")
 )
 
 type Status string
@@ -28,6 +29,7 @@ type Order struct {
 	ID             string    `json:"id"`
 	UserID         string    `json:"user_id"`
 	EventID        string    `json:"event_id"`
+	TicketTypeID   string    `json:"ticket_type_id"`
 	Quantity       int       `json:"quantity"`
 	Status         Status    `json:"status"`
 	IdempotencyKey string    `json:"idempotency_key"`
@@ -49,7 +51,8 @@ type AdminBookingPage struct {
 }
 
 type CreateInput struct {
-	EventID        string `json:"event_id"`
+	TicketTypeID   string `json:"ticket_type_id"`
+	EventID        string `json:"event_id,omitempty"`
 	Quantity       int    `json:"quantity"`
 	IdempotencyKey string `json:"idempotency_key"`
 }

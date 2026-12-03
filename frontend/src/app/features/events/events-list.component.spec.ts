@@ -59,10 +59,10 @@ describe('EventsListComponent cards', () => {
 
   it('shows the event price in the listing and the featured card links to its detail', () => {
     const host = render();
-    const featuredCard = host.querySelector('.featured-card-link');
+    const featuredCard = host.querySelector('.featured-card-link[href="/events/sold-out"]');
 
     expect(host.querySelector('.event-card .event-price')?.textContent?.replace(/\D/g, '')).toBe('12500');
-    expect(featuredCard?.getAttribute('href')).toBe('/events/sold-out');
+    expect(featuredCard).not.toBeNull();
     expect(featuredCard?.querySelector('.event-price')?.textContent?.replace(/\D/g, '')).toBe('12500');
   });
 

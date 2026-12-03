@@ -20,6 +20,7 @@ func (r *fakeRepository) CreatePending(_ context.Context, userID string, input d
 	r.order = domain.Order{
 		UserID:         userID,
 		EventID:        input.EventID,
+		TicketTypeID:   input.TicketTypeID,
 		Quantity:       input.Quantity,
 		IdempotencyKey: input.IdempotencyKey,
 	}
@@ -49,7 +50,7 @@ func TestCreateValidatesAndNormalizesInput(t *testing.T) {
 	repository := &fakeRepository{}
 	service := New(repository)
 	_, err := service.Create(context.Background(), "user-id", domain.CreateInput{
-		EventID:        "  ABCDEF00-0000-0000-0000-000000000001 ",
+		TicketTypeID:   "  ABCDEF00-0000-0000-0000-000000000001 ",
 		Quantity:       2,
 		IdempotencyKey: "  request-1 ",
 	})
@@ -59,9 +60,26 @@ func TestCreateValidatesAndNormalizesInput(t *testing.T) {
 	if !repository.created {
 		t.Fatal("repository was not called")
 	}
-	if repository.order.EventID != "abcdef00-0000-0000-0000-000000000001" ||
+	if repository.order.TicketTypeID != "abcdef00-0000-0000-0000-000000000001" ||
 		repository.order.IdempotencyKey != "request-1" {
 		t.Fatalf("input not normalized: %+v", repository.order)
+	}
+}
+
+func TestCreateAcceptsLegacyEventID(t *testing.T) {
+	t.Parallel()
+
+	repository := &fakeRepository{}
+	_, err := New(repository).Create(context.Background(), "user-id", domain.CreateInput{
+		EventID:        "  ABCDEF00-0000-0000-0000-000000000001 ",
+		Quantity:       1,
+		IdempotencyKey: "request-1",
+	})
+	if err != nil {
+		t.Fatalf("create booking with legacy event ID: %v", err)
+	}
+	if repository.order.EventID != "abcdef00-0000-0000-0000-000000000001" {
+		t.Fatalf("legacy event ID not normalized: %+v", repository.order)
 	}
 }
 
@@ -77,6 +95,11 @@ func TestCreateRejectsInvalidInput(t *testing.T) {
 		},
 		"missing event": {
 			userID: "user", input: domain.CreateInput{Quantity: 1, IdempotencyKey: "key"},
+		},
+		"both ticket and legacy event IDs": {
+			userID: "user", input: domain.CreateInput{
+				TicketTypeID: "ticket-type", EventID: "event", Quantity: 1, IdempotencyKey: "key",
+			},
 		},
 		"zero quantity": {
 			userID: "user", input: domain.CreateInput{EventID: "event", IdempotencyKey: "key"},

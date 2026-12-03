@@ -15,6 +15,13 @@ export const routes: Routes = [
       import('./features/events/event-detail.component').then((module) => module.EventDetailComponent)
   },
   {
+    path: 'checkout/ticket-type/:ticketTypeId',
+    loadComponent: () =>
+      import('./features/bookings/booking-selection.component').then(
+        (module) => module.BookingSelectionComponent
+      )
+  },
+  {
     path: 'checkout/:id',
     loadComponent: () =>
       import('./features/bookings/booking-selection.component').then(

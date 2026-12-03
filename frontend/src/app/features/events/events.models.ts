@@ -1,3 +1,18 @@
+export interface TicketType {
+  id: string;
+  event_id: string;
+  name: string;
+  price: number;
+  capacity: number;
+  sold: number;
+}
+
+export interface TicketTypeInput {
+  name: string;
+  price: number;
+  capacity: number;
+}
+
 export interface Event {
   id: string;
   title: string;
@@ -6,6 +21,7 @@ export interface Event {
   starts_at: string;
   capacity: number;
   price: number;
+  ticket_types?: TicketType[];
   created_at: string;
   updated_at: string;
 }
@@ -25,6 +41,7 @@ export interface EventInput {
   starts_at: string;
   capacity: number;
   price: number;
+  ticket_types?: TicketTypeInput[];
 }
 
 export interface EventPage {

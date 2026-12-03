@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -12,7 +12,7 @@ import { BookingsService } from './bookings.service';
 @Component({
   selector: 'app-booking-selection',
   standalone: true,
-  imports: [DatePipe, RouterLink],
+  imports: [CurrencyPipe, DatePipe, RouterLink],
   templateUrl: './booking-selection.component.html',
   styleUrl: './booking-selection.component.css'
 })
@@ -25,6 +25,11 @@ export class BookingSelectionComponent {
 
   protected readonly event = signal<EventDetail | null>(null);
   protected readonly eventID = signal('');
+  protected readonly ticketTypeID = signal('');
+  protected readonly selectedTicketType = computed(() => {
+    const ticketTypeID = this.ticketTypeID();
+    return this.event()?.ticket_types?.find((ticketType) => ticketType.id === ticketTypeID) ?? null;
+  });
   protected readonly quantity = signal(1);
   protected readonly loadingEvent = signal(true);
   protected readonly checkingAvailability = signal(false);
@@ -41,12 +46,22 @@ export class BookingSelectionComponent {
   });
   protected readonly canSubmit = computed(() => {
     const available = this.selectedAvailability();
-    return !this.checkingAvailability() && available !== null && available > 0;
+    const quantity = this.quantity();
+    return (
+      !this.checkingAvailability() &&
+      available !== null &&
+      available > 0 &&
+      Number.isInteger(quantity) &&
+      quantity > 0 &&
+      quantity <= available
+    );
   });
   private idempotencyKey = crypto.randomUUID();
 
   constructor() {
-    const eventID = this.route.snapshot.paramMap.get('id');
+    const ticketTypeID = this.route.snapshot.paramMap.get('ticketTypeId');
+    const eventID =
+      this.route.snapshot.paramMap.get('id') ?? this.route.snapshot.queryParamMap.get('event_id');
     if (!eventID) {
       this.error.set('No se encontró el evento solicitado.');
       this.loadingEvent.set(false);
@@ -54,13 +69,14 @@ export class BookingSelectionComponent {
     }
 
     this.eventID.set(eventID);
+    this.ticketTypeID.set(ticketTypeID ?? '');
     this.eventsService
       .getEvent(eventID)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (event) => {
           this.event.set(event);
-          this.setAvailability(event.available);
+          this.setAvailability(event);
           this.loadingEvent.set(false);
         },
         error: (error: HttpErrorResponse) => {
@@ -79,6 +95,7 @@ export class BookingSelectionComponent {
 
   protected submit(): void {
     const eventID = this.eventID();
+    const ticketTypeID = this.ticketTypeID();
     const quantity = this.quantity();
     if (!eventID || !this.event() || !Number.isInteger(quantity) || quantity <= 0) {
       this.error.set('No se pudo identificar el evento o la cantidad de entradas.');
@@ -89,7 +106,14 @@ export class BookingSelectionComponent {
       return;
     }
     if (this.selectedSoldOut()) {
-      this.error.set('El evento está agotado.');
+      this.error.set(
+        ticketTypeID ? 'Este tipo de entrada está agotado.' : 'El evento está agotado.'
+      );
+      return;
+    }
+    const available = this.selectedAvailability();
+    if (available !== null && quantity > available) {
+      this.error.set('La cantidad supera las entradas disponibles para este tipo.');
       return;
     }
 
@@ -99,20 +123,29 @@ export class BookingSelectionComponent {
       .getEvent(eventID)
       .pipe(
         switchMap((event) => {
-          if (!this.setAvailability(event.available)) {
+          this.event.set(event);
+          if (!this.setAvailability(event)) {
             this.submitting.set(false);
             return EMPTY;
           }
-          if (event.available <= 0) {
-            this.error.set('El evento se agotó.');
+          const currentAvailability = this.selectedAvailability();
+          if (currentAvailability === null || currentAvailability <= 0) {
+            this.error.set(
+              ticketTypeID ? 'Este tipo de entrada se agotó.' : 'El evento se agotó.'
+            );
             this.submitting.set(false);
             return EMPTY;
           }
-          return this.bookingsService.createBooking({
-            event_id: eventID,
-            quantity,
-            idempotency_key: this.idempotencyKey
-          });
+          if (quantity > currentAvailability) {
+            this.error.set('La cantidad supera las entradas disponibles para este tipo.');
+            this.submitting.set(false);
+            return EMPTY;
+          }
+          return this.bookingsService.createBooking(
+            ticketTypeID
+              ? { ticket_type_id: ticketTypeID, quantity, idempotency_key: this.idempotencyKey }
+              : { event_id: eventID, quantity, idempotency_key: this.idempotencyKey }
+          );
         }),
         takeUntilDestroyed(this.destroyRef)
       )
@@ -127,15 +160,38 @@ export class BookingSelectionComponent {
       });
   }
 
-  private setAvailability(available: number): boolean {
-    if (!Number.isInteger(available)) {
+  private setAvailability(event: EventDetail): boolean {
+    const available = this.availabilityFor(event);
+    if (available === null) {
+      this.selectedAvailability.set(null);
+      return false;
+    }
+    if (!Number.isInteger(available) || available < 0) {
       this.selectedAvailability.set(null);
       this.error.set(
-        'La API no devolvió la disponibilidad del evento. Reinicia el backend y vuelve a intentarlo.'
+        'La API no devolvió la disponibilidad de la entrada. Reinicia el backend y vuelve a intentarlo.'
       );
       return false;
     }
     this.selectedAvailability.set(available);
     return true;
+  }
+
+  private availabilityFor(event: EventDetail): number | null {
+    const ticketTypeID = this.ticketTypeID();
+    if (!ticketTypeID) {
+      return event.available;
+    }
+    const ticketType = event.ticket_types?.find((item) => item.id === ticketTypeID);
+    if (!ticketType) {
+      this.error.set('No se encontró el tipo de entrada solicitado.');
+      return null;
+    }
+    const available = ticketType.capacity - ticketType.sold;
+    if (!Number.isInteger(ticketType.capacity) || !Number.isInteger(ticketType.sold) || available < 0) {
+      this.error.set('La API no devolvió la disponibilidad correcta para esta entrada.');
+      return null;
+    }
+    return available;
   }
 }

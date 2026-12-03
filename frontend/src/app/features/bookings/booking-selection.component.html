@@ -14,6 +14,11 @@
       <h2>{{ item.title }}</h2>
       <p>{{ item.venue }}</p>
       <p>{{ item.starts_at | date: 'fullDate' }} · {{ item.starts_at | date: 'HH:mm' }}</p>
+      @if (selectedTicketType(); as ticketType) {
+        <p class="selected-ticket-type">
+          {{ ticketType.name }} · {{ ticketType.price | currency: 'CLP':'symbol-narrow' }}
+        </p>
+      }
     </article>
 
     <form class="booking-form" (submit)="$event.preventDefault(); submit()">
@@ -33,6 +38,7 @@
         type="number"
         min="1"
         step="1"
+        [attr.max]="selectedAvailability()"
         [value]="quantity()"
         (input)="changeQuantity($event)"
         required />

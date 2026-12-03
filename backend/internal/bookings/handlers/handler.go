@@ -48,17 +48,22 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "cuerpo JSON inválido")
 		return
 	}
-	if !isUUID(input.EventID) {
-		writeError(w, http.StatusBadRequest, "event_id inválido")
+	if input.TicketTypeID != "" {
+		if !isUUID(input.TicketTypeID) || input.EventID != "" {
+			writeError(w, http.StatusBadRequest, "ticket_type_id inválido")
+			return
+		}
+	} else if !isUUID(input.EventID) {
+		writeError(w, http.StatusBadRequest, "ticket_type_id inválido")
 		return
 	}
 	order, err := h.bookings.Create(r.Context(), claims.Subject, input)
 	if errors.Is(err, domain.ErrInvalidBooking) {
-		writeError(w, http.StatusBadRequest, "event_id, quantity e idempotency_key son obligatorios; quantity debe ser mayor que cero")
+		writeError(w, http.StatusBadRequest, "ticket_type_id, quantity e idempotency_key son obligatorios; quantity debe ser mayor que cero")
 		return
 	}
-	if errors.Is(err, domain.ErrEventNotFound) {
-		writeError(w, http.StatusNotFound, "evento no encontrado")
+	if errors.Is(err, domain.ErrEventNotFound) || errors.Is(err, domain.ErrTicketTypeNotFound) {
+		writeError(w, http.StatusNotFound, "tipo de entrada no encontrado")
 		return
 	}
 	if errors.Is(err, domain.ErrBookingConflict) {
@@ -174,8 +179,9 @@ func isUUID(id string) bool {
 
 func writeServiceError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, domain.ErrBookingNotFound), errors.Is(err, domain.ErrEventNotFound):
-		writeError(w, http.StatusNotFound, "reserva o evento no encontrado")
+	case errors.Is(err, domain.ErrBookingNotFound), errors.Is(err, domain.ErrEventNotFound),
+		errors.Is(err, domain.ErrTicketTypeNotFound):
+		writeError(w, http.StatusNotFound, "reserva, evento o tipo de entrada no encontrado")
 	case errors.Is(err, domain.ErrForbidden):
 		writeError(w, http.StatusForbidden, "no tienes permiso para acceder a esta reserva")
 	case errors.Is(err, domain.ErrBookingConflict), errors.Is(err, domain.ErrBookingExpired):

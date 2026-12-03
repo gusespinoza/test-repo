@@ -14,12 +14,22 @@ describe('BookingSelectionComponent', () => {
   let getEvent: jasmine.Spy;
   let listEvents: jasmine.Spy;
   let eventID: string;
+  let ticketTypeID: string;
   let available: number | undefined;
   let event: EventDetail;
+  let routeSnapshot: {
+    paramMap: ReturnType<typeof convertToParamMap>;
+    queryParamMap: ReturnType<typeof convertToParamMap>;
+  };
 
   beforeEach(async () => {
     eventID = '00000000-0000-0000-0000-000000000001';
+    ticketTypeID = '00000000-0000-0000-0000-000000000002';
     available = 0;
+    routeSnapshot = {
+      paramMap: convertToParamMap({ id: eventID }),
+      queryParamMap: convertToParamMap({})
+    };
     event = {
       id: eventID,
       title: 'Evento agotado',
@@ -28,6 +38,16 @@ describe('BookingSelectionComponent', () => {
       starts_at: '2026-12-01T10:00:00Z',
       capacity: 20,
       price: 0,
+      ticket_types: [
+        {
+          id: ticketTypeID,
+          event_id: eventID,
+          name: 'General',
+          price: 10000,
+          capacity: 20,
+          sold: 20
+        }
+      ],
       created_at: '2026-01-01T00:00:00Z',
       updated_at: '2026-01-01T00:00:00Z',
       available: 0
@@ -42,7 +62,7 @@ describe('BookingSelectionComponent', () => {
         provideRouter([]),
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { paramMap: convertToParamMap({ id: eventID }) } }
+          useValue: { get snapshot() { return routeSnapshot; } }
         },
         {
           provide: EventsService,
@@ -110,6 +130,7 @@ describe('BookingSelectionComponent', () => {
       id: 'booking-123',
       user_id: 'user-1',
       event_id: eventID,
+      ticket_type_id: ticketTypeID,
       quantity: 3,
       status: 'pending',
       idempotency_key: 'key-1',
@@ -131,5 +152,62 @@ describe('BookingSelectionComponent', () => {
       jasmine.objectContaining({ event_id: eventID, quantity: 3 })
     );
     expect(router.navigate).toHaveBeenCalledOnceWith(['/bookings', order.id]);
+  });
+
+  it('displays the selected type and sends its ID with the booking', () => {
+    available = 5;
+    event.ticket_types![0].sold = 15;
+    routeSnapshot = {
+      paramMap: convertToParamMap({ ticketTypeId: ticketTypeID }),
+      queryParamMap: convertToParamMap({ event_id: eventID })
+    };
+    const order: Order = {
+      id: 'booking-456',
+      user_id: 'user-1',
+      event_id: eventID,
+      ticket_type_id: ticketTypeID,
+      quantity: 2,
+      status: 'pending',
+      idempotency_key: 'key-2',
+      expires_at: '2026-12-01T10:10:00Z',
+      created_at: '2026-12-01T10:00:00Z'
+    };
+    createBooking.and.returnValue(of(order));
+    const host = render();
+    const router = TestBed.inject(Router);
+    spyOn(router, 'navigate').and.returnValue(Promise.resolve(true));
+
+    expect(host.querySelector('.selected-ticket-type')?.textContent).toContain('General');
+    expect((host.querySelector('#quantity') as HTMLInputElement).max).toBe('5');
+
+    const quantity = host.querySelector('#quantity') as HTMLInputElement;
+    quantity.value = '2';
+    quantity.dispatchEvent(new Event('input', { bubbles: true }));
+    host.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+    expect(createBooking).toHaveBeenCalledOnceWith({
+      ticket_type_id: ticketTypeID,
+      quantity: 2,
+      idempotency_key: jasmine.any(String)
+    });
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/bookings', order.id]);
+  });
+
+  it('prevents quantities above the selected type availability', () => {
+    available = 5;
+    event.ticket_types![0].sold = 15;
+    routeSnapshot = {
+      paramMap: convertToParamMap({ ticketTypeId: ticketTypeID }),
+      queryParamMap: convertToParamMap({ event_id: eventID })
+    };
+    const host = render();
+    const quantity = host.querySelector('#quantity') as HTMLInputElement;
+    quantity.value = '6';
+    quantity.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect((host.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBeTrue();
+    host.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(createBooking).not.toHaveBeenCalled();
   });
 });

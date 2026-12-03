@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 
 import { EventDetail } from './events.models';
@@ -32,6 +32,16 @@ describe('EventDetailComponent availability', () => {
                 starts_at: '2026-12-01T10:00:00Z',
                 capacity: 20,
                 price: 12500,
+                ticket_types: [
+                  {
+                    id: '00000000-0000-0000-0000-000000000002',
+                    event_id: '00000000-0000-0000-0000-000000000001',
+                    name: 'General',
+                    price: 12500,
+                    capacity: 20,
+                    sold: 20 - available
+                  }
+                ],
                 created_at: '2026-01-01T00:00:00Z',
                 updated_at: '2026-01-01T00:00:00Z',
                 available
@@ -68,5 +78,19 @@ describe('EventDetailComponent availability', () => {
 
     expect(host.querySelector('.availability')?.textContent?.trim()).toBe('Últimas 4 entradas');
     expect((host.querySelector('.purchase-button') as HTMLButtonElement).disabled).toBeFalse();
+  });
+
+  it('navigates with the selected ticket type and event ID', () => {
+    available = 5;
+    const host = render();
+    const router = TestBed.inject(Router);
+    spyOn(router, 'navigate').and.returnValue(Promise.resolve(true));
+
+    (host.querySelector('.purchase-button') as HTMLButtonElement).click();
+
+    expect(router.navigate).toHaveBeenCalledOnceWith(
+      ['/checkout/ticket-type', '00000000-0000-0000-0000-000000000002'],
+      { queryParams: { event_id: '00000000-0000-0000-0000-000000000001' } }
+    );
   });
 });

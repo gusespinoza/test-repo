@@ -35,7 +35,11 @@ end
 local capacity = tonumber(ARGV[1])
 local sold = tonumber(ARGV[2])
 local quantity = tonumber(ARGV[3])
-if sold + current + quantity > capacity then
+local legacy = 0
+if tonumber(ARGV[7]) == 1 then
+  legacy = tonumber(redis.call('GET', KEYS[4]) or '0')
+end
+if sold + current + legacy + quantity > capacity then
   return 0
 end
 
@@ -95,20 +99,29 @@ func newReservationStore(client redis.UniversalClient) *reservationStore {
 
 func (s *reservationStore) reserve(
 	ctx context.Context,
-	eventID, reservationID string,
+	ticketTypeID, eventID string,
+	includeLegacyReservations bool,
+	reservationID string,
 	quantity, sold, capacity int,
 	expiresAt time.Time,
 ) error {
+	keys := reservationKeys(ticketTypeID)
+	keys = append(keys, "booking:lock:"+eventID)
+	includeLegacy := 0
+	if includeLegacyReservations {
+		includeLegacy = 1
+	}
 	result, err := reserveScript.Run(
 		ctx,
 		s.client,
-		reservationKeys(eventID),
+		keys,
 		capacity,
 		sold,
 		quantity,
 		expiresAt.UnixMilli(),
 		reservationID,
 		int(reservationTTL.Seconds()),
+		includeLegacy,
 	).Int64()
 	if err != nil {
 		return fmt.Errorf("%w: reservar entradas en Redis: %v", domain.ErrRedisUnavailable, err)
@@ -119,23 +132,28 @@ func (s *reservationStore) reserve(
 	return nil
 }
 
-func (s *reservationStore) release(ctx context.Context, eventID, reservationID string) error {
-	_, err := releaseScript.Run(
-		ctx,
-		s.client,
-		reservationKeys(eventID),
-		reservationID,
-	).Int64()
-	if err != nil {
-		return fmt.Errorf("%w: liberar reserva en Redis: %v", domain.ErrRedisUnavailable, err)
+func (s *reservationStore) release(ctx context.Context, ticketTypeID, eventID, reservationID string) error {
+	ids := []string{ticketTypeID}
+	if eventID != ticketTypeID {
+		ids = append(ids, eventID)
+	}
+	for _, id := range ids {
+		if _, err := releaseScript.Run(
+			ctx,
+			s.client,
+			reservationKeys(id),
+			reservationID,
+		).Int64(); err != nil {
+			return fmt.Errorf("%w: liberar reserva en Redis: %v", domain.ErrRedisUnavailable, err)
+		}
 	}
 	return nil
 }
 
-func reservationKeys(eventID string) []string {
+func reservationKeys(ticketTypeID string) []string {
 	return []string{
-		"booking:lock:" + eventID,
-		"booking:reservations:" + eventID,
-		"booking:reservation-quantities:" + eventID,
+		"booking:lock:" + ticketTypeID,
+		"booking:reservations:" + ticketTypeID,
+		"booking:reservation-quantities:" + ticketTypeID,
 	}
 }

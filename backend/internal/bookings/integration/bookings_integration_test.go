@@ -42,6 +42,11 @@ const (
 	bookingUserTwoID   = "33333333-3333-4333-8333-333333333333"
 )
 
+type bookingTestEvent struct {
+	eventID      string
+	ticketTypeID string
+}
+
 type noRevocations struct{}
 
 func (noRevocations) IsRevoked(context.Context, string) (bool, error) {
@@ -71,8 +76,8 @@ func TestBookingReservationConfirmationCancellationAndConcurrency(t *testing.T) 
 	userTwoToken := issueBookingToken(t, tokens, bookingUserTwoID, "requester")
 
 	t.Run("reservation is idempotent and confirmation is transactional", func(t *testing.T) {
-		eventID := insertBookingEvent(t, db, 4)
-		body := bookingRequestBody(eventID, 2, "same-request")
+		event := insertBookingEvent(t, db, 4)
+		body := bookingRequestBody(event.ticketTypeID, 2, "same-request")
 
 		first := sendBookingRequest(t, mux, http.MethodPost, "/api/bookings", body, userOneToken)
 		if first.Code != http.StatusCreated {
@@ -96,11 +101,11 @@ func TestBookingReservationConfirmationCancellationAndConcurrency(t *testing.T) 
 			t.Fatalf("idempotent retry created order %q, want existing order %q", retriedOrder.ID, order.ID)
 		}
 		assertOrderCount(t, db, "same-request", bookingUserOneID, 1)
-		locked, err := redisClient.Get(context.Background(), "booking:lock:"+eventID).Int()
+		locked, err := redisClient.Get(context.Background(), "booking:lock:"+event.ticketTypeID).Int()
 		if err != nil || locked != 2 {
 			t.Fatalf("Redis held quantity = %d, err=%v; want 2", locked, err)
 		}
-		lockTTL, err := redisClient.TTL(context.Background(), "booking:lock:"+eventID).Result()
+		lockTTL, err := redisClient.TTL(context.Background(), "booking:lock:"+event.ticketTypeID).Result()
 		if err != nil || lockTTL <= 0 || lockTTL > 10*time.Minute {
 			t.Fatalf("Redis lock TTL = %s, err=%v; want (0, 10m]", lockTTL, err)
 		}
@@ -120,7 +125,7 @@ func TestBookingReservationConfirmationCancellationAndConcurrency(t *testing.T) 
 		if confirmed.Status != domain.StatusConfirmed {
 			t.Fatalf("status = %q, want confirmed", confirmed.Status)
 		}
-		assertEventSold(t, db, eventID, 2)
+		assertTicketTypeSold(t, db, event.ticketTypeID, 2)
 
 		adminGet := sendBookingRequest(t, mux, http.MethodGet, "/api/bookings/"+order.ID, "", adminToken)
 		if adminGet.Code != http.StatusOK {
@@ -128,14 +133,42 @@ func TestBookingReservationConfirmationCancellationAndConcurrency(t *testing.T) 
 		}
 	})
 
+	t.Run("ticket type capacities have independent reservations", func(t *testing.T) {
+		event := insertBookingEvent(t, db, 1)
+		vipTypeID := insertBookingTicketType(t, db, event.eventID, "VIP", 25000, 2)
+
+		vip := sendBookingRequest(
+			t,
+			mux,
+			http.MethodPost,
+			"/api/bookings",
+			bookingRequestBody(vipTypeID, 2, "vip-capacity"),
+			userOneToken,
+		)
+		if vip.Code != http.StatusCreated {
+			t.Fatalf("VIP reservation returned %d: %s", vip.Code, vip.Body.String())
+		}
+		general := sendBookingRequest(
+			t,
+			mux,
+			http.MethodPost,
+			"/api/bookings",
+			bookingRequestBody(event.ticketTypeID, 1, "general-capacity"),
+			userTwoToken,
+		)
+		if general.Code != http.StatusCreated {
+			t.Fatalf("General reservation returned %d: %s", general.Code, general.Body.String())
+		}
+	})
+
 	t.Run("rejects quantity above availability", func(t *testing.T) {
-		eventID := insertBookingEvent(t, db, 1)
+		event := insertBookingEvent(t, db, 1)
 		response := sendBookingRequest(
 			t,
 			mux,
 			http.MethodPost,
 			"/api/bookings",
-			bookingRequestBody(eventID, 2, "too-many"),
+			bookingRequestBody(event.ticketTypeID, 2, "too-many"),
 			userOneToken,
 		)
 		if response.Code != http.StatusConflict {
@@ -144,13 +177,13 @@ func TestBookingReservationConfirmationCancellationAndConcurrency(t *testing.T) 
 	})
 
 	t.Run("cancellation releases availability", func(t *testing.T) {
-		eventID := insertBookingEvent(t, db, 1)
+		event := insertBookingEvent(t, db, 1)
 		first := sendBookingRequest(
 			t,
 			mux,
 			http.MethodPost,
 			"/api/bookings",
-			bookingRequestBody(eventID, 1, "cancel-me"),
+			bookingRequestBody(event.ticketTypeID, 1, "cancel-me"),
 			userOneToken,
 		)
 		if first.Code != http.StatusCreated {
@@ -170,7 +203,7 @@ func TestBookingReservationConfirmationCancellationAndConcurrency(t *testing.T) 
 			mux,
 			http.MethodPost,
 			"/api/bookings",
-			bookingRequestBody(eventID, 1, "after-cancel"),
+			bookingRequestBody(event.ticketTypeID, 1, "after-cancel"),
 			userTwoToken,
 		)
 		if next.Code != http.StatusCreated {
@@ -188,7 +221,7 @@ func TestBookingReservationConfirmationCancellationAndConcurrency(t *testing.T) 
 		if confirmed.Code != http.StatusOK {
 			t.Fatalf("confirm booking after cancellation returned %d: %s", confirmed.Code, confirmed.Body.String())
 		}
-		assertEventSold(t, db, eventID, 1)
+		assertTicketTypeSold(t, db, event.ticketTypeID, 1)
 
 		cancelConfirmed := sendBookingRequest(
 			t,
@@ -201,13 +234,13 @@ func TestBookingReservationConfirmationCancellationAndConcurrency(t *testing.T) 
 		if cancelConfirmed.Code != http.StatusOK {
 			t.Fatalf("cancel confirmed booking returned %d: %s", cancelConfirmed.Code, cancelConfirmed.Body.String())
 		}
-		assertEventSold(t, db, eventID, 0)
+		assertTicketTypeSold(t, db, event.ticketTypeID, 0)
 		last := sendBookingRequest(
 			t,
 			mux,
 			http.MethodPost,
 			"/api/bookings",
-			bookingRequestBody(eventID, 1, "after-confirmed-cancel"),
+			bookingRequestBody(event.ticketTypeID, 1, "after-confirmed-cancel"),
 			userOneToken,
 		)
 		if last.Code != http.StatusCreated {
@@ -215,10 +248,52 @@ func TestBookingReservationConfirmationCancellationAndConcurrency(t *testing.T) 
 		}
 	})
 
+	t.Run("legacy event requests reserve General tickets", func(t *testing.T) {
+		event := insertBookingEvent(t, db, 1)
+		response := sendBookingRequest(
+			t,
+			mux,
+			http.MethodPost,
+			"/api/bookings",
+			legacyBookingRequestBody(event.eventID, 1, "legacy-general"),
+			userOneToken,
+		)
+		if response.Code != http.StatusCreated {
+			t.Fatalf("legacy booking returned %d: %s", response.Code, response.Body.String())
+		}
+		if order := decodeOrder(t, response); order.TicketTypeID != event.ticketTypeID {
+			t.Fatalf("legacy event request selected ticket type %q, want %q", order.TicketTypeID, event.ticketTypeID)
+		}
+	})
+
+	t.Run("legacy Redis holds remain counted for General tickets", func(t *testing.T) {
+		event := insertBookingEvent(t, db, 1)
+		if err := redisClient.Set(
+			context.Background(),
+			"booking:lock:"+event.eventID,
+			1,
+			10*time.Minute,
+		).Err(); err != nil {
+			t.Fatalf("set legacy event reservation: %v", err)
+		}
+
+		response := sendBookingRequest(
+			t,
+			mux,
+			http.MethodPost,
+			"/api/bookings",
+			bookingRequestBody(event.ticketTypeID, 1, "legacy-redis-hold"),
+			userOneToken,
+		)
+		if response.Code != http.StatusConflict {
+			t.Fatalf("reservation with legacy hold returned %d, want 409: %s", response.Code, response.Body.String())
+		}
+	})
+
 	t.Run("only one user reserves and confirms the last ticket", func(t *testing.T) {
-		eventID := insertBookingEvent(t, db, 1)
-		bodyOne := bookingRequestBody(eventID, 1, "last-ticket-user-one")
-		bodyTwo := bookingRequestBody(eventID, 1, "last-ticket-user-two")
+		event := insertBookingEvent(t, db, 1)
+		bodyOne := bookingRequestBody(event.ticketTypeID, 1, "last-ticket-user-one")
+		bodyTwo := bookingRequestBody(event.ticketTypeID, 1, "last-ticket-user-two")
 		type result struct {
 			response *httptest.ResponseRecorder
 		}
@@ -270,8 +345,55 @@ func TestBookingReservationConfirmationCancellationAndConcurrency(t *testing.T) 
 		if confirmed := decodeOrder(t, confirm); confirmed.Status != domain.StatusConfirmed {
 			t.Fatalf("winning order status = %q, want confirmed", confirmed.Status)
 		}
-		assertEventSold(t, db, eventID, 1)
+		assertTicketTypeSold(t, db, event.ticketTypeID, 1)
 	})
+}
+
+func TestSchemaBackfillsExistingOrdersToGeneralTicketType(t *testing.T) {
+	db := startBookingsPostgres(t)
+	_, currentFile, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("resolve integration test file path")
+	}
+	base := filepath.Dir(currentFile)
+	applySQLFile(t, db, filepath.Join(base, "..", "..", "auth", "repository", "schema.sql"))
+	applySQLFile(t, db, filepath.Join(base, "..", "..", "events", "repository", "schema.sql"))
+	insertBookingUsers(t, db)
+	event := insertBookingEvent(t, db, 20)
+
+	if _, err := db.Exec(`
+		CREATE TABLE orders (
+			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+			user_id UUID NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
+			event_id UUID NOT NULL REFERENCES events(id) ON DELETE RESTRICT,
+			quantity INTEGER NOT NULL CHECK (quantity > 0),
+			status TEXT NOT NULL CHECK (status IN ('pending', 'confirmed', 'cancelled')),
+			idempotency_key TEXT NOT NULL CHECK (length(trim(idempotency_key)) BETWEEN 1 AND 200),
+			expires_at TIMESTAMPTZ NOT NULL,
+			created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+			UNIQUE (user_id, idempotency_key)
+		)
+	`); err != nil {
+		t.Fatalf("create legacy orders table: %v", err)
+	}
+	if _, err := db.Exec(`
+		INSERT INTO orders (user_id, event_id, quantity, status, idempotency_key, expires_at)
+		VALUES ($1::uuid, $2::uuid, 2, 'pending', 'legacy-order', now() + interval '5 minutes')
+	`, bookingUserOneID, event.eventID); err != nil {
+		t.Fatalf("insert legacy order: %v", err)
+	}
+
+	applySQLFile(t, db, filepath.Join(base, "..", "repository", "schema.sql"))
+
+	var ticketTypeID string
+	if err := db.QueryRow(`
+		SELECT ticket_type_id::text FROM orders WHERE idempotency_key = 'legacy-order'
+	`).Scan(&ticketTypeID); err != nil {
+		t.Fatalf("read migrated order ticket type: %v", err)
+	}
+	if ticketTypeID != event.ticketTypeID {
+		t.Fatalf("migrated order ticket type = %q, want %q", ticketTypeID, event.ticketTypeID)
+	}
 }
 
 func startBookingsPostgres(t *testing.T) *sql.DB {
@@ -403,17 +525,22 @@ func applyBookingSchemas(t *testing.T, db *sql.DB) {
 		filepath.Join(base, "..", "repository", "schema.sql"),
 	}
 	for _, path := range schemas {
-		content, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatalf("read schema %s: %v", path, err)
+		applySQLFile(t, db, path)
+	}
+}
+
+func applySQLFile(t *testing.T, db *sql.DB, path string) {
+	t.Helper()
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read schema %s: %v", path, err)
+	}
+	for _, statement := range strings.Split(string(content), ";") {
+		if strings.TrimSpace(statement) == "" {
+			continue
 		}
-		for _, statement := range strings.Split(string(content), ";") {
-			if strings.TrimSpace(statement) == "" {
-				continue
-			}
-			if _, err := db.Exec(statement); err != nil {
-				t.Fatalf("apply schema statement from %s: %v", path, err)
-			}
+		if _, err := db.Exec(statement); err != nil {
+			t.Fatalf("apply schema statement from %s: %v", path, err)
 		}
 	}
 }
@@ -438,7 +565,7 @@ func insertBookingUsers(t *testing.T, db *sql.DB) {
 	}
 }
 
-func insertBookingEvent(t *testing.T, db *sql.DB, capacity int) string {
+func insertBookingEvent(t *testing.T, db *sql.DB, capacity int) bookingTestEvent {
 	t.Helper()
 	var eventID string
 	err := db.QueryRow(`
@@ -449,7 +576,21 @@ func insertBookingEvent(t *testing.T, db *sql.DB, capacity int) string {
 	if err != nil {
 		t.Fatalf("insert booking test event: %v", err)
 	}
-	return eventID
+	ticketTypeID := insertBookingTicketType(t, db, eventID, "General", 10000, capacity)
+	return bookingTestEvent{eventID: eventID, ticketTypeID: ticketTypeID}
+}
+
+func insertBookingTicketType(t *testing.T, db *sql.DB, eventID, name string, price, capacity int) string {
+	t.Helper()
+	var ticketTypeID string
+	if err := db.QueryRow(`
+		INSERT INTO ticket_types (event_id, name, price, capacity)
+		VALUES ($1::uuid, $2, $3, $4)
+		RETURNING id::text
+	`, eventID, name, price, capacity).Scan(&ticketTypeID); err != nil {
+		t.Fatalf("insert booking test ticket type: %v", err)
+	}
+	return ticketTypeID
 }
 
 func issueBookingToken(t *testing.T, tokens *token.Manager, userID, role string) string {
@@ -461,7 +602,16 @@ func issueBookingToken(t *testing.T, tokens *token.Manager, userID, role string)
 	return raw
 }
 
-func bookingRequestBody(eventID string, quantity int, key string) string {
+func bookingRequestBody(ticketTypeID string, quantity int, key string) string {
+	return fmt.Sprintf(
+		`{"ticket_type_id":%q,"quantity":%d,"idempotency_key":%q}`,
+		ticketTypeID,
+		quantity,
+		key,
+	)
+}
+
+func legacyBookingRequestBody(eventID string, quantity int, key string) string {
 	return fmt.Sprintf(
 		`{"event_id":%q,"quantity":%d,"idempotency_key":%q}`,
 		eventID,
@@ -509,11 +659,11 @@ func assertOrderCount(t *testing.T, db *sql.DB, key, userID string, expected int
 	}
 }
 
-func assertEventSold(t *testing.T, db *sql.DB, eventID string, expected int) {
+func assertTicketTypeSold(t *testing.T, db *sql.DB, ticketTypeID string, expected int) {
 	t.Helper()
 	var sold int
-	if err := db.QueryRow(`SELECT sold FROM events WHERE id = $1::uuid`, eventID).Scan(&sold); err != nil {
-		t.Fatalf("query sold tickets: %v", err)
+	if err := db.QueryRow(`SELECT sold FROM ticket_types WHERE id = $1::uuid`, ticketTypeID).Scan(&sold); err != nil {
+		t.Fatalf("query sold tickets by ticket type: %v", err)
 	}
 	if sold != expected {
 		t.Fatalf("sold = %d, want %d", sold, expected)

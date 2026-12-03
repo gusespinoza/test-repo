@@ -93,7 +93,7 @@ func TestCreateValidatesAndNormalizesInput(t *testing.T) {
 		Venue:    "  Main Hall ",
 		StartsAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 		Capacity: 50,
-		Price:    12500.75,
+		Price:    12500,
 	}
 	if _, err := service.Create(context.Background(), input); err != nil {
 		t.Fatalf("create event: %v", err)
@@ -101,8 +101,30 @@ func TestCreateValidatesAndNormalizesInput(t *testing.T) {
 	if repository.input.Title != "Conference" || repository.input.Venue != "Main Hall" {
 		t.Fatalf("input was not normalized: %+v", repository.input)
 	}
-	if repository.input.Price != 12500.75 {
+	if repository.input.Price != 12500 {
 		t.Fatalf("price was not preserved: %g", repository.input.Price)
+	}
+}
+
+func TestCreateDerivesEventTotalsFromTicketTypes(t *testing.T) {
+	t.Parallel()
+
+	repository := &fakeRepository{}
+	input := domain.EventInput{
+		Title:    "Conference",
+		Venue:    "Main Hall",
+		StartsAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
+		TicketTypes: []domain.TicketTypeInput{
+			{Name: " General ", Price: 12500, Capacity: 50},
+			{Name: "VIP", Price: 25000, Capacity: 10},
+		},
+	}
+	if _, err := New(repository).Create(context.Background(), input); err != nil {
+		t.Fatalf("create event with ticket types: %v", err)
+	}
+	if repository.input.Capacity != 60 || repository.input.Price != 12500 ||
+		repository.input.TicketTypes[0].Name != "General" {
+		t.Fatalf("event totals or ticket type name not normalized: %+v", repository.input)
 	}
 }
 
@@ -115,7 +137,7 @@ func TestUpdatePreservesPrice(t *testing.T) {
 		Venue:    "Main Hall",
 		StartsAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 		Capacity: 50,
-		Price:    12500.75,
+		Price:    12500,
 	}
 
 	_, err := New(repository).Update(context.Background(), "event-id", input)
@@ -148,6 +170,24 @@ func TestCreateAndUpdateRequireValidEventFields(t *testing.T) {
 		},
 		"negative price": {
 			Title: "Conference", Venue: "Hall", StartsAt: time.Now(), Capacity: 1, Price: -1,
+		},
+		"fractional price": {
+			Title: "Conference", Venue: "Hall", StartsAt: time.Now(), Capacity: 1, Price: 1.5,
+		},
+		"duplicate ticket type names": {
+			Title: "Conference", Venue: "Hall", StartsAt: time.Now(),
+			TicketTypes: []domain.TicketTypeInput{
+				{Name: "General", Price: 10000, Capacity: 10},
+				{Name: " general ", Price: 15000, Capacity: 10},
+			},
+		},
+		"invalid ticket type price": {
+			Title: "Conference", Venue: "Hall", StartsAt: time.Now(),
+			TicketTypes: []domain.TicketTypeInput{{Name: "General", Price: -1, Capacity: 10}},
+		},
+		"invalid ticket type capacity": {
+			Title: "Conference", Venue: "Hall", StartsAt: time.Now(),
+			TicketTypes: []domain.TicketTypeInput{{Name: "General", Price: 10000}},
 		},
 	}
 

@@ -4,6 +4,7 @@ export interface Order {
   id: string;
   user_id: string;
   event_id: string;
+  ticket_type_id: string;
   quantity: number;
   status: BookingStatus;
   idempotency_key: string;
@@ -23,8 +24,10 @@ export interface AdminBookingPage {
   total: number;
 }
 
-export interface CreateBookingRequest {
-  event_id: string;
+export type CreateBookingRequest = {
   quantity: number;
   idempotency_key: string;
-}
+} & (
+  | { ticket_type_id: string; event_id?: never }
+  | { event_id: string; ticket_type_id?: never }
+);

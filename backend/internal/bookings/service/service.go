@@ -27,10 +27,13 @@ func New(repository Repository) *Service {
 }
 
 func (s *Service) Create(ctx context.Context, userID string, input domain.CreateInput) (domain.Order, error) {
+	input.TicketTypeID = strings.ToLower(strings.TrimSpace(input.TicketTypeID))
 	input.EventID = strings.TrimSpace(input.EventID)
 	input.EventID = strings.ToLower(input.EventID)
 	input.IdempotencyKey = strings.TrimSpace(input.IdempotencyKey)
-	if userID == "" || input.EventID == "" || input.IdempotencyKey == "" ||
+	hasTicketTypeID := input.TicketTypeID != ""
+	hasLegacyEventID := input.EventID != ""
+	if userID == "" || hasTicketTypeID == hasLegacyEventID || input.IdempotencyKey == "" ||
 		len(input.IdempotencyKey) > 200 || input.Quantity <= 0 || int64(input.Quantity) > math.MaxInt32 {
 		return domain.Order{}, domain.ErrInvalidBooking
 	}

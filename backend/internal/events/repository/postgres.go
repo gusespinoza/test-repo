@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 
 	"angular-go-starter/backend/internal/events/domain"
 )
@@ -23,10 +24,15 @@ func (r *PostgresRepository) List(ctx context.Context, offset, limit int) ([]dom
 	}
 
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT id::text, title, description, venue, starts_at, capacity, price, created_at, updated_at,
-		       capacity - sold AS available
-		FROM events
-		ORDER BY starts_at ASC, id ASC
+		SELECT e.id::text, e.title, e.description, e.venue, e.starts_at,
+		       COALESCE(SUM(tt.capacity), e.capacity) AS capacity,
+		       COALESCE(MIN(tt.price)::numeric, e.price) AS price,
+		       e.created_at, e.updated_at,
+		       COALESCE(SUM(tt.capacity - tt.sold), e.capacity - e.sold) AS available
+		FROM events AS e
+		LEFT JOIN ticket_types AS tt ON tt.event_id = e.id
+		GROUP BY e.id
+		ORDER BY e.starts_at ASC, e.id ASC
 		LIMIT $1 OFFSET $2
 	`, limit, offset)
 	if err != nil {
@@ -55,9 +61,15 @@ func (r *PostgresRepository) ListAdmin(ctx context.Context, offset, limit int) (
 	}
 
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT id::text, title, description, venue, starts_at, capacity, price, created_at, updated_at, sold
-		FROM events
-		ORDER BY starts_at ASC, id ASC
+		SELECT e.id::text, e.title, e.description, e.venue, e.starts_at,
+		       COALESCE(SUM(tt.capacity), e.capacity) AS capacity,
+		       COALESCE(MIN(tt.price)::numeric, e.price) AS price,
+		       e.created_at, e.updated_at,
+		       COALESCE(SUM(tt.sold), e.sold) AS sold
+		FROM events AS e
+		LEFT JOIN ticket_types AS tt ON tt.event_id = e.id
+		GROUP BY e.id
+		ORDER BY e.starts_at ASC, e.id ASC
 		LIMIT $1 OFFSET $2
 	`, limit, offset)
 	if err != nil {
@@ -80,29 +92,120 @@ func (r *PostgresRepository) ListAdmin(ctx context.Context, offset, limit int) (
 }
 
 func (r *PostgresRepository) FindByID(ctx context.Context, id string) (domain.EventDetail, error) {
-	event, err := scanEventDetail(r.db.QueryRowContext(ctx, `
-		SELECT id::text, title, description, venue, starts_at, capacity, price, created_at, updated_at,
-		       capacity - sold AS available
-		FROM events
-		WHERE id = $1::uuid
-	`, id))
-	if errors.Is(err, sql.ErrNoRows) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT e.id::text, e.title, e.description, e.venue, e.starts_at,
+		       COALESCE(SUM(tt.capacity) OVER (PARTITION BY e.id), e.capacity) AS capacity,
+		       COALESCE(MIN(tt.price) OVER (PARTITION BY e.id)::numeric, e.price) AS price,
+		       e.created_at, e.updated_at,
+		       COALESCE(SUM(tt.capacity - tt.sold) OVER (PARTITION BY e.id), e.capacity - e.sold) AS available,
+		       tt.id::text, tt.event_id::text, tt.name, tt.price, tt.capacity, tt.sold
+		FROM events AS e
+		LEFT JOIN ticket_types AS tt ON tt.event_id = e.id
+		WHERE e.id = $1::uuid
+		ORDER BY tt.name, tt.id
+	`, id)
+	if err != nil {
+		return domain.EventDetail{}, err
+	}
+	defer rows.Close()
+
+	var event domain.EventDetail
+	found := false
+	event.TicketTypes = make([]domain.TicketType, 0)
+	for rows.Next() {
+		var ticketID, ticketEventID, ticketName sql.NullString
+		var ticketPrice, ticketCapacity, ticketSold sql.NullInt64
+		if err := rows.Scan(
+			&event.ID,
+			&event.Title,
+			&event.Description,
+			&event.Venue,
+			&event.StartsAt,
+			&event.Capacity,
+			&event.Price,
+			&event.CreatedAt,
+			&event.UpdatedAt,
+			&event.Available,
+			&ticketID,
+			&ticketEventID,
+			&ticketName,
+			&ticketPrice,
+			&ticketCapacity,
+			&ticketSold,
+		); err != nil {
+			return domain.EventDetail{}, err
+		}
+		found = true
+		if ticketID.Valid {
+			event.TicketTypes = append(event.TicketTypes, domain.TicketType{
+				ID:       ticketID.String,
+				EventID:  ticketEventID.String,
+				Name:     ticketName.String,
+				Price:    ticketPrice.Int64,
+				Capacity: int(ticketCapacity.Int64),
+				Sold:     int(ticketSold.Int64),
+			})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return domain.EventDetail{}, err
+	}
+	if !found {
 		return domain.EventDetail{}, domain.ErrEventNotFound
 	}
-	return event, err
+	return event, nil
 }
 
 func (r *PostgresRepository) Create(ctx context.Context, input domain.EventInput) (domain.Event, error) {
-	event, err := scanEvent(r.db.QueryRowContext(ctx, `
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.Event{}, fmt.Errorf("iniciar transacción para crear evento: %w", err)
+	}
+	defer tx.Rollback()
+
+	event, err := scanEvent(tx.QueryRowContext(ctx, `
 		INSERT INTO events (title, description, venue, starts_at, capacity, price)
 		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING id::text, title, description, venue, starts_at, capacity, price, created_at, updated_at
 	`, input.Title, input.Description, input.Venue, input.StartsAt, input.Capacity, input.Price))
-	return event, err
+	if err != nil {
+		return domain.Event{}, fmt.Errorf("crear evento: %w", err)
+	}
+
+	ticketTypes := input.TicketTypes
+	if len(ticketTypes) == 0 {
+		ticketTypes = []domain.TicketTypeInput{{
+			Name:     "General",
+			Price:    int64(input.Price),
+			Capacity: input.Capacity,
+		}}
+	}
+	event.TicketTypes = make([]domain.TicketType, 0, len(ticketTypes))
+	for _, inputTicketType := range ticketTypes {
+		ticketType, err := scanTicketType(tx.QueryRowContext(ctx, `
+			INSERT INTO ticket_types (event_id, name, price, capacity)
+			VALUES ($1::uuid, $2, $3, $4)
+			RETURNING id::text, event_id::text, name, price, capacity, sold
+		`, event.ID, inputTicketType.Name, inputTicketType.Price, inputTicketType.Capacity))
+		if err != nil {
+			return domain.Event{}, fmt.Errorf("crear tipo de entrada %q: %w", inputTicketType.Name, err)
+		}
+		event.TicketTypes = append(event.TicketTypes, ticketType)
+	}
+	if err := tx.Commit(); err != nil {
+		return domain.Event{}, fmt.Errorf("confirmar transacción para crear evento: %w", err)
+	}
+	return event, nil
 }
 
 func (r *PostgresRepository) Update(ctx context.Context, id string, input domain.EventInput) (domain.Event, error) {
-	event, err := scanEvent(r.db.QueryRowContext(ctx, `
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.Event{}, fmt.Errorf("iniciar transacción para actualizar evento: %w", err)
+	}
+	defer tx.Rollback()
+
+	event, err := scanEvent(tx.QueryRowContext(ctx, `
 		UPDATE events
 		SET title = $2, description = $3, venue = $4, starts_at = $5, capacity = $6, price = $7, updated_at = now()
 		WHERE id = $1::uuid
@@ -111,7 +214,24 @@ func (r *PostgresRepository) Update(ctx context.Context, id string, input domain
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.Event{}, domain.ErrEventNotFound
 	}
-	return event, err
+	if err != nil {
+		return domain.Event{}, fmt.Errorf("actualizar evento: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE ticket_types
+		SET price = $2, capacity = GREATEST($3, sold)
+		WHERE event_id = $1::uuid AND name = 'General'
+	`, id, int64(input.Price), input.Capacity); err != nil {
+		return domain.Event{}, fmt.Errorf("actualizar tipo de entrada general: %w", err)
+	}
+	event.TicketTypes, err = listTicketTypes(ctx, tx, id)
+	if err != nil {
+		return domain.Event{}, fmt.Errorf("listar tipos de entrada actualizados: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return domain.Event{}, fmt.Errorf("confirmar transacción para actualizar evento: %w", err)
+	}
+	return event, nil
 }
 
 type scanner interface {
@@ -134,21 +254,43 @@ func scanEvent(row scanner) (domain.Event, error) {
 	return event, err
 }
 
-func scanEventDetail(row scanner) (domain.EventDetail, error) {
-	var event domain.EventDetail
+func scanTicketType(row scanner) (domain.TicketType, error) {
+	var ticketType domain.TicketType
 	err := row.Scan(
-		&event.ID,
-		&event.Title,
-		&event.Description,
-		&event.Venue,
-		&event.StartsAt,
-		&event.Capacity,
-		&event.Price,
-		&event.CreatedAt,
-		&event.UpdatedAt,
-		&event.Available,
+		&ticketType.ID,
+		&ticketType.EventID,
+		&ticketType.Name,
+		&ticketType.Price,
+		&ticketType.Capacity,
+		&ticketType.Sold,
 	)
-	return event, err
+	return ticketType, err
+}
+
+func listTicketTypes(ctx context.Context, tx *sql.Tx, eventID string) ([]domain.TicketType, error) {
+	rows, err := tx.QueryContext(ctx, `
+		SELECT id::text, event_id::text, name, price, capacity, sold
+		FROM ticket_types
+		WHERE event_id = $1::uuid
+		ORDER BY name, id
+	`, eventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	ticketTypes := make([]domain.TicketType, 0)
+	for rows.Next() {
+		ticketType, err := scanTicketType(rows)
+		if err != nil {
+			return nil, err
+		}
+		ticketTypes = append(ticketTypes, ticketType)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return ticketTypes, nil
 }
 
 func scanEventListItem(row scanner) (domain.EventListItem, error) {

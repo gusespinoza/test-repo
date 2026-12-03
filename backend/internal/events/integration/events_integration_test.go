@@ -80,7 +80,7 @@ func TestCreateAuthorizationAndPaginatedList(t *testing.T) {
 
 	adminToken := issueToken(t, tokens, "admin-user", "admin")
 	nonAdminToken := issueToken(t, tokens, "agent-user", "agent")
-	eventBody := `{"title":"Integration conference","description":"Test event","venue":"Main Hall","starts_at":"2026-12-01T10:00:00Z","capacity":120,"price":19900.50}`
+	eventBody := `{"title":"Integration conference","description":"Test event","venue":"Main Hall","starts_at":"2026-12-01T10:00:00Z","ticket_types":[{"name":"General","price":19900,"capacity":120},{"name":"VIP","price":45000,"capacity":30}]}`
 
 	createResponse := sendEventRequest(
 		t,
@@ -97,8 +97,19 @@ func TestCreateAuthorizationAndPaginatedList(t *testing.T) {
 	if err := json.Unmarshal(createResponse.Body.Bytes(), &created); err != nil {
 		t.Fatalf("decode created event: %v", err)
 	}
-	if created.ID == "" || created.Title != "Integration conference" || created.Capacity != 120 || created.Price != 19900.50 {
+	if created.ID == "" || created.Title != "Integration conference" || created.Capacity != 150 ||
+		created.Price != 19900 || len(created.TicketTypes) != 2 {
 		t.Fatalf("unexpected created event: %+v", created)
+	}
+	general := created.TicketTypes[0]
+	if general.ID == "" || general.EventID != created.ID || general.Name != "General" ||
+		general.Price != 19900 || general.Capacity != 120 || general.Sold != 0 {
+		t.Fatalf("unexpected default ticket type: %+v", general)
+	}
+	vip := created.TicketTypes[1]
+	if vip.ID == "" || vip.EventID != created.ID || vip.Name != "VIP" ||
+		vip.Price != 45000 || vip.Capacity != 30 || vip.Sold != 0 {
+		t.Fatalf("unexpected VIP ticket type: %+v", vip)
 	}
 
 	forbiddenResponse := sendEventRequest(
@@ -113,7 +124,7 @@ func TestCreateAuthorizationAndPaginatedList(t *testing.T) {
 		t.Fatalf("non-admin POST returned %d, want 403: %s", forbiddenResponse.Code, forbiddenResponse.Body.String())
 	}
 
-	updatedBody := `{"title":"Integration conference","description":"Test event","venue":"Main Hall","starts_at":"2026-12-01T10:00:00Z","capacity":120,"price":24900.75}`
+	updatedBody := `{"title":"Integration conference","description":"Test event","venue":"Main Hall","starts_at":"2026-12-01T10:00:00Z","capacity":120,"price":24900}`
 	updateResponse := sendEventRequest(
 		t,
 		mux,
@@ -129,8 +140,8 @@ func TestCreateAuthorizationAndPaginatedList(t *testing.T) {
 	if err := json.Unmarshal(updateResponse.Body.Bytes(), &updated); err != nil {
 		t.Fatalf("decode updated event: %v", err)
 	}
-	if updated.Price != 24900.75 {
-		t.Fatalf("updated event price = %g, want 24900.75", updated.Price)
+	if updated.Price != 24900 {
+		t.Fatalf("updated event price = %g, want 24900", updated.Price)
 	}
 
 	detailResponse := sendEventRequest(t, mux, http.MethodGet, "/api/events/"+created.ID, "", "")
@@ -141,8 +152,11 @@ func TestCreateAuthorizationAndPaginatedList(t *testing.T) {
 	if err := json.Unmarshal(detailResponse.Body.Bytes(), &detail); err != nil {
 		t.Fatalf("decode event detail: %v", err)
 	}
-	if detail.Price != 24900.75 {
-		t.Fatalf("event detail price = %g, want 24900.75", detail.Price)
+	if detail.Price != 24900 || detail.Capacity != 150 || detail.Available != 150 ||
+		len(detail.TicketTypes) != 2 || detail.TicketTypes[0].ID != general.ID ||
+		detail.TicketTypes[0].Price != 24900 || detail.TicketTypes[1].ID != vip.ID ||
+		detail.TicketTypes[1].Price != 45000 {
+		t.Fatalf("unexpected event detail ticket types or price: %+v", detail)
 	}
 
 	listResponse := sendEventRequest(t, mux, http.MethodGet, "/api/events?page=1&limit=20", "", "")
@@ -159,11 +173,80 @@ func TestCreateAuthorizationAndPaginatedList(t *testing.T) {
 	if page.Items[0].ID != created.ID {
 		t.Fatalf("listed event ID %q, want created event %q", page.Items[0].ID, created.ID)
 	}
-	if page.Items[0].Available != 120 {
-		t.Fatalf("listed event availability = %d, want 120", page.Items[0].Available)
+	if page.Items[0].Available != 150 {
+		t.Fatalf("listed event availability = %d, want 150", page.Items[0].Available)
 	}
-	if page.Items[0].Price != 24900.75 {
-		t.Fatalf("listed event price = %g, want 24900.75", page.Items[0].Price)
+	if page.Items[0].Price != 24900 {
+		t.Fatalf("listed event price = %g, want 24900", page.Items[0].Price)
+	}
+
+	legacyCreateResponse := sendEventRequest(
+		t,
+		mux,
+		http.MethodPost,
+		"/api/events",
+		`{"title":"Legacy event request","venue":"Main Hall","starts_at":"2026-12-02T10:00:00Z","capacity":20,"price":10000}`,
+		adminToken,
+	)
+	if legacyCreateResponse.Code != http.StatusCreated {
+		t.Fatalf("legacy admin POST returned %d: %s", legacyCreateResponse.Code, legacyCreateResponse.Body.String())
+	}
+	var legacyEvent domain.Event
+	if err := json.Unmarshal(legacyCreateResponse.Body.Bytes(), &legacyEvent); err != nil {
+		t.Fatalf("decode legacy event response: %v", err)
+	}
+	if len(legacyEvent.TicketTypes) != 1 || legacyEvent.TicketTypes[0].Name != "General" {
+		t.Fatalf("legacy create did not create a General ticket type: %+v", legacyEvent)
+	}
+}
+
+func TestSchemaSeedsGeneralTicketTypeForExistingEvents(t *testing.T) {
+	db := startEventsPostgres(t)
+	if _, err := db.Exec(`
+		CREATE TABLE events (
+			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+			title TEXT NOT NULL,
+			description TEXT NOT NULL DEFAULT '',
+			venue TEXT NOT NULL,
+			starts_at TIMESTAMPTZ NOT NULL,
+			capacity INTEGER NOT NULL,
+			price NUMERIC(12, 2) NOT NULL DEFAULT 0,
+			sold INTEGER NOT NULL DEFAULT 0,
+			created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+			updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+		)
+	`); err != nil {
+		t.Fatalf("create legacy events table: %v", err)
+	}
+	var eventID string
+	if err := db.QueryRow(`
+		INSERT INTO events (title, venue, starts_at, capacity, price, sold)
+		VALUES ('Legacy event', 'Main Hall', now(), 80, 17500, 12)
+		RETURNING id::text
+	`).Scan(&eventID); err != nil {
+		t.Fatalf("insert legacy event: %v", err)
+	}
+
+	applyEventsSchema(t, db)
+
+	var ticketType domain.TicketType
+	if err := db.QueryRow(`
+		SELECT id::text, event_id::text, name, price, capacity, sold
+		FROM ticket_types
+		WHERE event_id = $1::uuid
+	`, eventID).Scan(
+		&ticketType.ID,
+		&ticketType.EventID,
+		&ticketType.Name,
+		&ticketType.Price,
+		&ticketType.Capacity,
+		&ticketType.Sold,
+	); err != nil {
+		t.Fatalf("read migrated ticket type: %v", err)
+	}
+	if ticketType.Name != "General" || ticketType.Price != 17500 ||
+		ticketType.Capacity != 80 || ticketType.Sold != 12 {
+		t.Fatalf("unexpected migrated ticket type: %+v", ticketType)
 	}
 }
 

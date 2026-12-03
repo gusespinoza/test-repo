@@ -6,7 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EMPTY } from 'rxjs';
 import { catchError, filter, map, switchMap, tap } from 'rxjs/operators';
 
-import { EventDetail } from './events.models';
+import { EventDetail, TicketType } from './events.models';
 import { EventsService } from './events.service';
 
 @Component({
@@ -51,6 +51,15 @@ export class EventDetailComponent {
         this.event.set(event);
         this.loading.set(false);
       });
+  }
+
+  protected selectTicketType(event: EventDetail, ticketType: TicketType): void {
+    if (ticketType.capacity - ticketType.sold <= 0) {
+      return;
+    }
+    void this.router.navigate(['/checkout/ticket-type', ticketType.id], {
+      queryParams: { event_id: event.id }
+    });
   }
 
   protected buyTickets(event: EventDetail): void {

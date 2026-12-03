@@ -20,45 +20,75 @@
         <h2 id="create-event-title">Nuevo evento</h2>
         <button class="text-button" type="button" (click)="toggleCreateForm()">Cerrar</button>
       </div>
-      <form #eventForm="ngForm" class="admin-form" (ngSubmit)="createEvent(eventForm)">
+      <form [formGroup]="eventForm" class="admin-form" (ngSubmit)="createEvent()">
         <div class="form-grid">
           <label>
             Título
-            <input name="title" [(ngModel)]="draft.title" required maxlength="200" />
+            <input formControlName="title" required maxlength="200" />
           </label>
           <label>
             Lugar
-            <input name="venue" [(ngModel)]="draft.venue" required maxlength="200" />
+            <input formControlName="venue" required maxlength="200" />
           </label>
           <label>
             Fecha y hora
-            <input name="starts_at" type="datetime-local" [(ngModel)]="draft.starts_at" required />
-          </label>
-          <label>
-            Capacidad
-            <input
-              name="capacity"
-              type="number"
-              [(ngModel)]="draft.capacity"
-              min="1"
-              step="1"
-              required />
-          </label>
-          <label>
-            Precio (CLP)
-            <input
-              name="price"
-              type="number"
-              [(ngModel)]="draft.price"
-              min="0"
-              step="1"
-              required />
+            <input formControlName="starts_at" type="datetime-local" required />
           </label>
           <label class="description-field">
             Descripción
-            <textarea name="description" [(ngModel)]="draft.description" rows="3"></textarea>
+            <textarea formControlName="description" rows="3"></textarea>
           </label>
         </div>
+        <section class="ticket-type-editor" aria-labelledby="ticket-type-editor-title">
+          <div class="ticket-type-editor-heading">
+            <h3 id="ticket-type-editor-title">Tipos de entrada</h3>
+            <button class="secondary-button" type="button" (click)="addTicketType()">
+              Agregar tipo
+            </button>
+          </div>
+          <div class="ticket-type-list" formArrayName="ticket_types">
+            @for (ticketType of ticketTypes.controls; track $index) {
+              <fieldset class="ticket-type-fields" [formGroupName]="$index">
+                <legend>Tipo {{ $index + 1 }}</legend>
+                <label>
+                  Nombre
+                  <input
+                    [name]="'ticket-type-name-' + $index"
+                    formControlName="name"
+                    maxlength="100"
+                    required />
+                </label>
+                <label>
+                  Precio (CLP)
+                  <input
+                    [name]="'ticket-type-price-' + $index"
+                    formControlName="price"
+                    type="number"
+                    min="0"
+                    step="1"
+                    required />
+                </label>
+                <label>
+                  Capacidad
+                  <input
+                    [name]="'ticket-type-capacity-' + $index"
+                    formControlName="capacity"
+                    type="number"
+                    min="1"
+                    step="1"
+                    required />
+                </label>
+                <button
+                  class="text-button remove-ticket-type"
+                  type="button"
+                  [disabled]="ticketTypes.length <= 1"
+                  (click)="removeTicketType($index)">
+                  Quitar
+                </button>
+              </fieldset>
+            }
+          </div>
+        </section>
         @if (error()) {
           <p class="message error" role="alert">{{ error() }}</p>
         }

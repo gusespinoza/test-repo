@@ -158,6 +158,56 @@ h2 {
   resize: vertical;
 }
 
+.ticket-type-editor {
+  display: grid;
+  gap: 12px;
+}
+
+.ticket-type-editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ticket-type-editor-heading h3 {
+  margin: 0;
+  color: var(--text-main);
+  font-size: 14px;
+}
+
+.ticket-type-list {
+  display: grid;
+  gap: 10px;
+}
+
+.ticket-type-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid #ffffff1a;
+  border-radius: 8px;
+}
+
+.ticket-type-fields legend {
+  padding: 0 5px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.remove-ticket-type {
+  align-self: end;
+}
+
+.remove-ticket-type:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .form-actions {
   justify-content: flex-end;
 }
@@ -265,6 +315,10 @@ tbody td {
   }
 
   .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ticket-type-fields {
     grid-template-columns: 1fr;
   }
 
