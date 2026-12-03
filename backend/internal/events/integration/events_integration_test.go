@@ -80,7 +80,7 @@ func TestCreateAuthorizationAndPaginatedList(t *testing.T) {
 
 	adminToken := issueToken(t, tokens, "admin-user", "admin")
 	nonAdminToken := issueToken(t, tokens, "agent-user", "agent")
-	eventBody := `{"title":"Integration conference","description":"Test event","venue":"Main Hall","starts_at":"2026-12-01T10:00:00Z","capacity":120,"price":19900}`
+	eventBody := `{"title":"Integration conference","description":"Test event","venue":"Main Hall","starts_at":"2026-12-01T10:00:00Z","capacity":120,"price":19900.50}`
 
 	createResponse := sendEventRequest(
 		t,
@@ -97,7 +97,7 @@ func TestCreateAuthorizationAndPaginatedList(t *testing.T) {
 	if err := json.Unmarshal(createResponse.Body.Bytes(), &created); err != nil {
 		t.Fatalf("decode created event: %v", err)
 	}
-	if created.ID == "" || created.Title != "Integration conference" || created.Capacity != 120 || created.Price != 19900 {
+	if created.ID == "" || created.Title != "Integration conference" || created.Capacity != 120 || created.Price != 19900.50 {
 		t.Fatalf("unexpected created event: %+v", created)
 	}
 
@@ -113,7 +113,7 @@ func TestCreateAuthorizationAndPaginatedList(t *testing.T) {
 		t.Fatalf("non-admin POST returned %d, want 403: %s", forbiddenResponse.Code, forbiddenResponse.Body.String())
 	}
 
-	updatedBody := `{"title":"Integration conference","description":"Test event","venue":"Main Hall","starts_at":"2026-12-01T10:00:00Z","capacity":120,"price":24900}`
+	updatedBody := `{"title":"Integration conference","description":"Test event","venue":"Main Hall","starts_at":"2026-12-01T10:00:00Z","capacity":120,"price":24900.75}`
 	updateResponse := sendEventRequest(
 		t,
 		mux,
@@ -129,8 +129,8 @@ func TestCreateAuthorizationAndPaginatedList(t *testing.T) {
 	if err := json.Unmarshal(updateResponse.Body.Bytes(), &updated); err != nil {
 		t.Fatalf("decode updated event: %v", err)
 	}
-	if updated.Price != 24900 {
-		t.Fatalf("updated event price = %d, want 24900", updated.Price)
+	if updated.Price != 24900.75 {
+		t.Fatalf("updated event price = %g, want 24900.75", updated.Price)
 	}
 
 	detailResponse := sendEventRequest(t, mux, http.MethodGet, "/api/events/"+created.ID, "", "")
@@ -141,8 +141,8 @@ func TestCreateAuthorizationAndPaginatedList(t *testing.T) {
 	if err := json.Unmarshal(detailResponse.Body.Bytes(), &detail); err != nil {
 		t.Fatalf("decode event detail: %v", err)
 	}
-	if detail.Price != 24900 {
-		t.Fatalf("event detail price = %d, want 24900", detail.Price)
+	if detail.Price != 24900.75 {
+		t.Fatalf("event detail price = %g, want 24900.75", detail.Price)
 	}
 
 	listResponse := sendEventRequest(t, mux, http.MethodGet, "/api/events?page=1&limit=20", "", "")
@@ -162,8 +162,8 @@ func TestCreateAuthorizationAndPaginatedList(t *testing.T) {
 	if page.Items[0].Available != 120 {
 		t.Fatalf("listed event availability = %d, want 120", page.Items[0].Available)
 	}
-	if page.Items[0].Price != 24900 {
-		t.Fatalf("listed event price = %d, want 24900", page.Items[0].Price)
+	if page.Items[0].Price != 24900.75 {
+		t.Fatalf("listed event price = %g, want 24900.75", page.Items[0].Price)
 	}
 }
 

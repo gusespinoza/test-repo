@@ -18,7 +18,7 @@ type Event struct {
 	Venue       string    `json:"venue"`
 	StartsAt    time.Time `json:"starts_at"`
 	Capacity    int       `json:"capacity"`
-	Price       int64     `json:"price"`
+	Price       float64   `json:"price"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 }
@@ -39,7 +39,7 @@ type EventInput struct {
 	Venue       string    `json:"venue"`
 	StartsAt    time.Time `json:"starts_at"`
 	Capacity    int       `json:"capacity"`
-	Price       int64     `json:"price"`
+	Price       float64   `json:"price"`
 }
 
 type EventPage struct {

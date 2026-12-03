@@ -93,7 +93,7 @@ func TestCreateValidatesAndNormalizesInput(t *testing.T) {
 		Venue:    "  Main Hall ",
 		StartsAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 		Capacity: 50,
-		Price:    12500,
+		Price:    12500.75,
 	}
 	if _, err := service.Create(context.Background(), input); err != nil {
 		t.Fatalf("create event: %v", err)
@@ -101,8 +101,8 @@ func TestCreateValidatesAndNormalizesInput(t *testing.T) {
 	if repository.input.Title != "Conference" || repository.input.Venue != "Main Hall" {
 		t.Fatalf("input was not normalized: %+v", repository.input)
 	}
-	if repository.input.Price != 12500 {
-		t.Fatalf("price was not preserved: %d", repository.input.Price)
+	if repository.input.Price != 12500.75 {
+		t.Fatalf("price was not preserved: %g", repository.input.Price)
 	}
 }
 
@@ -115,7 +115,7 @@ func TestUpdatePreservesPrice(t *testing.T) {
 		Venue:    "Main Hall",
 		StartsAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 		Capacity: 50,
-		Price:    12500,
+		Price:    12500.75,
 	}
 
 	_, err := New(repository).Update(context.Background(), "event-id", input)

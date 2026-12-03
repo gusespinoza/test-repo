@@ -100,7 +100,7 @@ func TestGetIncludesAvailable(t *testing.T) {
 	const eventID = "00000000-0000-0000-0000-000000000001"
 	handler := New(&fakeEventService{
 		detail: domain.EventDetail{
-			Event:     domain.Event{ID: eventID, Capacity: 20, Price: 12500},
+			Event:     domain.Event{ID: eventID, Capacity: 20, Price: 12500.75},
 			Available: 7,
 		},
 	})
@@ -113,14 +113,14 @@ func TestGetIncludesAvailable(t *testing.T) {
 		t.Fatalf("expected status 200, got %d: %s", response.Code, response.Body.String())
 	}
 	var result struct {
-		Available int   `json:"available"`
-		Price     int64 `json:"price"`
+		Available int     `json:"available"`
+		Price     float64 `json:"price"`
 	}
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if result.Available != 7 || result.Price != 12500 {
-		t.Fatalf("expected available=7 and price=12500, got %+v", result)
+	if result.Available != 7 || result.Price != 12500.75 {
+		t.Fatalf("expected available=7 and price=12500.75, got %+v", result)
 	}
 }
 
