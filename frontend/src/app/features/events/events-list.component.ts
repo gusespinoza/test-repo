@@ -1,17 +1,15 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
 
-import { FeaturedEventsCarouselComponent } from './featured-events-carousel.component';
+import { EventCardComponent } from './event-card.component';
 import { EventPage } from './events.models';
 import { EventsService } from './events.service';
 
 @Component({
   selector: 'app-events-list',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, RouterLink, FeaturedEventsCarouselComponent],
+  imports: [EventCardComponent],
   templateUrl: './events-list.component.html',
   styleUrl: './events-list.component.css'
 })

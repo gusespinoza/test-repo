@@ -1,0 +1,70 @@
+<main class="home-page">
+  <section class="hero-banner" aria-labelledby="hero-title">
+    <div class="hero-watermark" aria-hidden="true">
+      <app-logo />
+    </div>
+    <div class="hero-content">
+      <p class="eyebrow">VALPARAÍSO · CULTURA EN VIVO</p>
+      <h1 id="hero-title">ValpoTicket</h1>
+      <p class="hero-subtitle">Descubre los mejores eventos en la ciudad.</p>
+      <a class="explore-button" href="#upcoming-events">Explorar Eventos</a>
+    </div>
+  </section>
+
+  @if (loading()) {
+    <p class="message" aria-live="polite">Cargando eventos...</p>
+  } @else if (error()) {
+    <p class="message error" role="alert">{{ error() }}</p>
+    <button class="retry-button" type="button" (click)="loadEvents()">Reintentar</button>
+  } @else if (result(); as page) {
+    @if (page.items.length > 0) {
+      <section class="featured-section" aria-labelledby="featured-title">
+        <div class="section-heading">
+          <p class="eyebrow">SELECCIÓN DE LA SEMANA</p>
+          <h2 id="featured-title">Eventos Destacados</h2>
+        </div>
+        <app-featured-events-carousel [events]="page.items.slice(0, 4)" />
+      </section>
+    }
+
+    <section class="categories-section" aria-labelledby="categories-title">
+      <div class="section-heading">
+        <p class="eyebrow">ENCUENTRA TU PRÓXIMO PLAN</p>
+        <h2 id="categories-title">Explora por Categoría</h2>
+      </div>
+      <div class="categories-list">
+        <article class="category-card">
+          <span class="category-icon" aria-hidden="true">♫</span>
+          <h3>Música</h3>
+        </article>
+        <article class="category-card">
+          <span class="category-icon" aria-hidden="true">✦</span>
+          <h3>Teatro</h3>
+        </article>
+        <article class="category-card">
+          <span class="category-icon" aria-hidden="true">◈</span>
+          <h3>Cultura</h3>
+        </article>
+      </div>
+    </section>
+
+    <section class="upcoming-section" id="upcoming-events" aria-labelledby="upcoming-title">
+      <div class="section-heading">
+        <p class="eyebrow">NO TE LOS PIERDAS</p>
+        <h2 id="upcoming-title">Próximos Eventos</h2>
+      </div>
+
+      @if (page.items.length === 0) {
+        <p class="message">Todavía no hay eventos publicados.</p>
+      } @else {
+        <div class="event-list">
+          @for (event of page.items.slice(0, 6); track event.id) {
+            <app-event-card [event]="event" />
+          }
+        </div>
+      }
+
+      <a class="view-all-button" routerLink="/events">Ver Toda la Cartelera</a>
+    </section>
+  }
+</main>

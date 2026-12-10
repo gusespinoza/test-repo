@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import type { SwiperContainer } from 'swiper/element/bundle';
 
 import { EventListItem, EventPage } from './events.models';
 import { EventsListComponent } from './events-list.component';
@@ -57,33 +56,22 @@ describe('EventsListComponent cards', () => {
     expect(image?.getAttribute('loading')).toBe('lazy');
   });
 
-  it('shows the event price in the listing and the featured card links to its detail', () => {
+  it('shows the event price in the listing and links its card to event details', () => {
     const host = render();
-    const featuredCard = host.querySelector('.featured-card-link[href="/events/sold-out"]');
+    const eventCard = host.querySelector('.event-card .event-image-link[href="/events/sold-out"]');
 
     expect(host.querySelector('.event-card .event-price')?.textContent?.replace(/\D/g, '')).toBe('12500');
-    expect(featuredCard).not.toBeNull();
-    expect(featuredCard?.querySelector('.event-price')?.textContent?.replace(/\D/g, '')).toBe('12500');
+    expect(eventCard).not.toBeNull();
   });
 
-  it('initializes the featured carousel with the requested Swiper effect and layout', () => {
-    const host = render();
-    const swiper = host.querySelector('swiper-container') as SwiperContainer;
-
-    expect(swiper.swiper.params.effect).toBe('coverflow');
-    expect(swiper.swiper.params.grabCursor).toBeTrue();
-    expect(swiper.swiper.params.centeredSlides).toBeTrue();
-    expect(swiper.swiper.params.slidesPerView).toBe('auto');
-    expect(swiper.swiper.params.loop).toBeTrue();
-  });
-
-  it('shows the hero, four featured events, and Tickets actions in the full listing', () => {
+  it('shows all current-page events with Tickets actions and pagination', () => {
     const host = render();
 
-    expect(host.querySelector('.hero-banner h1')?.textContent?.trim()).toBe('ValpoTicket');
-    expect(host.querySelectorAll('.featured-card').length).toBe(4);
+    expect(host.querySelector('.hero-banner')).toBeNull();
+    expect(host.querySelector('#events-title')?.textContent?.trim()).toBe('Cartelera completa');
     expect(host.querySelectorAll('.event-card').length).toBe(5);
     expect(host.querySelectorAll('.tickets-button').length).toBe(5);
+    expect(host.querySelector('.pagination')?.textContent).toContain('Página 1 de 1');
     expect(
       Array.from(host.querySelectorAll('.tickets-button')).every(
         (button) => button.textContent?.trim() === 'Tickets'

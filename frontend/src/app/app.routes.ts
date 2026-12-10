@@ -3,7 +3,12 @@ import { Routes } from '@angular/router';
 import { AdminGuard } from './core/auth/admin.guard';
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'events' },
+  {
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () =>
+      import('./features/events/home.component').then((module) => module.HomeComponent)
+  },
   {
     path: 'events',
     loadComponent: () =>

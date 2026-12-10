@@ -1,11 +1,10 @@
 <main class="shell">
   <header class="topbar">
-    <a class="brand" routerLink="/events" aria-label="Inicio">
-      <span class="brand-mark">A</span>
-      <span>Angular <span class="brand-divider">+</span> Go</span>
+    <a class="brand" routerLink="/" aria-label="Inicio">
+      <app-logo />
     </a>
     <nav aria-label="Navegación principal">
-      <a routerLink="/events" routerLinkActive="active">Eventos</a>
+      <a routerLink="/events" routerLinkActive="active">Cartelera</a>
       <a routerLink="/bookings/new" routerLinkActive="active">Reservas</a>
       @if (auth.role() === 'admin') {
         <a routerLink="/admin/events" routerLinkActive="active">Admin</a>
@@ -84,7 +83,7 @@
   <router-outlet />
 
   <footer>
-    <span>Angular + Go</span>
+    <app-logo />
     <span>Frontend :4200 <span class="footer-separator">·</span> API :8080</span>
   </footer>
 </main>

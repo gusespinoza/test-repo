@@ -1,0 +1,38 @@
+<article class="event-card">
+  <a
+    class="event-image-link"
+    [routerLink]="['/events', event.id]"
+    [attr.aria-label]="event.title">
+    <img
+      class="event-image"
+      [src]="'https://picsum.photos/seed/' + event.id + '/600/400'"
+      alt=""
+      width="600"
+      height="400"
+      loading="lazy" />
+  </a>
+  <div class="event-content">
+    <div class="event-meta">
+      <span class="event-date">
+        {{ event.starts_at | date: 'mediumDate' }} · {{ event.starts_at | date: 'HH:mm' }}
+      </span>
+      @if (event.available <= 0) {
+        <span class="availability sold-out" role="status">Agotado</span>
+      } @else if (event.available < 50) {
+        <span class="availability low-stock" role="status">Últimas entradas</span>
+      }
+    </div>
+    <h2><a [routerLink]="['/events', event.id]">{{ event.title }}</a></h2>
+    <span class="event-price">{{ event.price | currency: 'CLP':'symbol-narrow' }}</span>
+    <p>{{ event.venue }}</p>
+    <div class="event-footer">
+      <span class="capacity">{{ event.capacity }} lugares</span>
+      <a
+        class="tickets-button"
+        [routerLink]="['/checkout', event.id]"
+        [attr.aria-label]="'Tickets para ' + event.title">
+        Tickets
+      </a>
+    </div>
+  </div>
+</article>

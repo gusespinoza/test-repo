@@ -1,17 +1,9 @@
 <section class="events-page" aria-labelledby="events-title">
-  <section class="hero-banner" aria-labelledby="hero-title">
-    <div class="hero-content">
-      <p class="eyebrow">VALPARAÍSO · CULTURA EN VIVO</p>
-      <h1 id="hero-title">ValpoTicket</h1>
-      <p class="hero-subtitle">Descubre los mejores eventos en la ciudad.</p>
-    </div>
-  </section>
-
   <div class="page-heading">
     <div>
       <p class="eyebrow">AGENDA</p>
-      <h2 id="events-title">Eventos en Cartelera</h2>
-      <p class="intro">Explora los próximos eventos.</p>
+      <h1 id="events-title">Cartelera completa</h1>
+      <p class="intro">Explora todos los próximos eventos.</p>
     </div>
   </div>
 
@@ -24,56 +16,9 @@
     @if (page.items.length === 0) {
       <p class="message">Todavía no hay eventos publicados.</p>
     } @else {
-      <section class="featured-section" aria-labelledby="featured-title">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">SELECCIÓN DE LA SEMANA</p>
-            <h2 id="featured-title">Eventos Destacados</h2>
-          </div>
-        </div>
-        <app-featured-events-carousel [events]="page.items.slice(0, 4)" />
-      </section>
-
       <div class="event-list">
         @for (event of page.items; track event.id) {
-          <article class="event-card">
-            <a
-              class="event-image-link"
-              [routerLink]="['/events', event.id]"
-              [attr.aria-label]="event.title">
-              <img
-                class="event-image"
-                [src]="'https://picsum.photos/seed/' + event.id + '/600/400'"
-                alt=""
-                width="600"
-                height="400"
-                loading="lazy" />
-            </a>
-            <div class="event-content">
-              <div class="event-meta">
-                <span class="event-date">
-                  {{ event.starts_at | date: 'mediumDate' }} · {{ event.starts_at | date: 'HH:mm' }}
-                </span>
-                @if (event.available <= 0) {
-                  <span class="availability sold-out" role="status">Agotado</span>
-                } @else if (event.available < 50) {
-                  <span class="availability low-stock" role="status">Últimas entradas</span>
-                }
-              </div>
-              <h2><a [routerLink]="['/events', event.id]">{{ event.title }}</a></h2>
-              <span class="event-price">{{ event.price | currency: 'CLP':'symbol-narrow' }}</span>
-              <p>{{ event.venue }}</p>
-              <div class="event-footer">
-                <span class="capacity">{{ event.capacity }} lugares</span>
-                <a
-                  class="tickets-button"
-                  [routerLink]="['/checkout', event.id]"
-                  [attr.aria-label]="'Tickets para ' + event.title">
-                  Tickets
-                </a>
-              </div>
-            </div>
-          </article>
+          <app-event-card [event]="event" />
         }
       </div>
     }

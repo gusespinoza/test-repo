@@ -6,6 +6,7 @@ import { finalize } from 'rxjs';
 
 import { AuthService } from './core/auth/auth.service';
 import { LoginRequest } from './core/auth/auth.models';
+import { LogoComponent } from './shared/components/logo/logo.component';
 
 interface ApiHealth {
   status: string;
@@ -14,7 +15,7 @@ interface ApiHealth {
 
 @Component({
   selector: 'app-root',
-  imports: [FormsModule, RouterLink, RouterOutlet],
+  imports: [FormsModule, LogoComponent, RouterLink, RouterOutlet],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
