@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 
+import { AuthGuard } from './core/auth/auth.guard';
 import { AdminGuard } from './core/auth/admin.guard';
 
 export const routes: Routes = [
@@ -31,6 +32,14 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/bookings/booking-selection.component').then(
         (module) => module.BookingSelectionComponent
+      )
+  },
+  {
+    path: 'bookings',
+    canActivate: [AuthGuard],
+    loadComponent: () =>
+      import('./features/bookings/my-bookings.component').then(
+        (module) => module.MyBookingsComponent
       )
   },
   { path: 'bookings/new', pathMatch: 'full', redirectTo: 'events' },

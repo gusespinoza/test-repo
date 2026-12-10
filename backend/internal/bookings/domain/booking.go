@@ -50,6 +50,24 @@ type AdminBookingPage struct {
 	Total int64          `json:"total"`
 }
 
+type UserBooking struct {
+	ID             string    `json:"id"`
+	EventTitle     string    `json:"event_title"`
+	EventStartsAt  time.Time `json:"event_starts_at"`
+	TicketTypeName string    `json:"ticket_type_name"`
+	Quantity       int       `json:"quantity"`
+	TotalPrice     int64     `json:"total_price"`
+	Status         Status    `json:"status"`
+	CreatedAt      time.Time `json:"created_at"`
+}
+
+type UserBookingPage struct {
+	Items []UserBooking `json:"items"`
+	Total int64         `json:"total"`
+	Page  int           `json:"page"`
+	Limit int           `json:"limit"`
+}
+
 type CreateInput struct {
 	TicketTypeID   string `json:"ticket_type_id"`
 	EventID        string `json:"event_id,omitempty"`

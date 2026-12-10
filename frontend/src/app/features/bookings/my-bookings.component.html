@@ -1,0 +1,64 @@
+<section class="my-bookings-page" aria-labelledby="bookings-title">
+  <header class="page-heading">
+    <p class="eyebrow">TU CUENTA</p>
+    <h1 id="bookings-title">Mis Reservas</h1>
+    <p class="intro">Revisa tus entradas y continúa con los pagos pendientes.</p>
+  </header>
+
+  @if (loading()) {
+    <p class="message" aria-live="polite">Cargando tus reservas...</p>
+  } @else if (error()) {
+    <p class="message error" role="alert">{{ error() }}</p>
+    <button class="secondary-button" type="button" (click)="loadPage(pageNumber())">Reintentar</button>
+  } @else if (pageResult(); as page) {
+    @if (page.items.length === 0) {
+      <p class="empty-state">Todavía no tienes reservas.</p>
+    } @else {
+      <div class="booking-list">
+        @for (booking of page.items; track booking.id) {
+          <article class="booking-card">
+            <span class="status-badge" [attr.data-status]="booking.status">
+              {{ statusLabels[booking.status] }}
+            </span>
+            <h2>{{ booking.event_title }}</h2>
+            <p class="event-date">
+              {{ booking.event_starts_at | date: 'fullDate' }} ·
+              {{ booking.event_starts_at | date: 'HH:mm' }}
+            </p>
+            <div class="booking-details">
+              <span>{{ booking.quantity }}x {{ booking.ticket_type_name }}</span>
+              <span class="total-price">
+                {{ booking.total_price | currency: 'CLP':'symbol-narrow' }}
+              </span>
+            </div>
+            @if (booking.status === 'pending') {
+              <a class="payment-button" [routerLink]="['/bookings', booking.id]">
+                Completar Pago
+              </a>
+            }
+          </article>
+        }
+      </div>
+
+      @if (pageCount() > 1) {
+        <nav class="pagination" aria-label="Paginación de reservas">
+          <button
+            class="secondary-button"
+            type="button"
+            [disabled]="loading() || pageNumber() <= 1"
+            (click)="previousPage()">
+            Anterior
+          </button>
+          <span>Página {{ page.page }} de {{ pageCount() }}</span>
+          <button
+            class="secondary-button"
+            type="button"
+            [disabled]="loading() || pageNumber() >= pageCount()"
+            (click)="nextPage()">
+            Siguiente
+          </button>
+        </nav>
+      }
+    }
+  }
+</section>

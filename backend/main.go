@@ -123,6 +123,7 @@ func run() error {
 	mux.Handle("PUT /api/events/{id}", requireAdmin(http.HandlerFunc(eventsHandler.Update)))
 	mux.Handle("GET /api/admin/bookings", requireAdmin(http.HandlerFunc(bookingsHandler.AdminList)))
 	mux.Handle("POST /api/bookings", requireAuthentication(http.HandlerFunc(bookingsHandler.Create)))
+	mux.Handle("GET /api/my-bookings", requireAuthentication(http.HandlerFunc(bookingsHandler.MyBookings)))
 	mux.Handle("GET /api/bookings/{id}", requireAuthentication(http.HandlerFunc(bookingsHandler.Get)))
 	mux.Handle("POST /api/bookings/{id}/confirm", requireAuthentication(http.HandlerFunc(bookingsHandler.Confirm)))
 	mux.Handle("DELETE /api/bookings/{id}", requireAuthentication(http.HandlerFunc(bookingsHandler.Cancel)))

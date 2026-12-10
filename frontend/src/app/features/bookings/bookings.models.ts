@@ -24,6 +24,24 @@ export interface AdminBookingPage {
   total: number;
 }
 
+export interface BookingHistoryItem {
+  id: string;
+  event_title: string;
+  event_starts_at: string;
+  ticket_type_name: string;
+  quantity: number;
+  total_price: number;
+  status: BookingStatus;
+  created_at: string;
+}
+
+export interface BookingHistoryPage {
+  items: BookingHistoryItem[];
+  page: number;
+  limit: number;
+  total: number;
+}
+
 export type CreateBookingRequest = {
   quantity: number;
   idempotency_key: string;

@@ -13,6 +13,7 @@ type fakeRepository struct {
 	order      domain.Order
 	listOffset int
 	listLimit  int
+	listUserID string
 }
 
 func (r *fakeRepository) CreatePending(_ context.Context, userID string, input domain.CreateInput) (domain.Order, error) {
@@ -34,6 +35,15 @@ func (r *fakeRepository) FindByID(context.Context, string) (domain.Order, error)
 func (r *fakeRepository) ListAll(_ context.Context, offset, limit int) ([]domain.AdminBooking, int64, error) {
 	r.listOffset, r.listLimit = offset, limit
 	return []domain.AdminBooking{{UserEmail: "buyer@example.com", EventTitle: "Concert"}}, 31, nil
+}
+
+func (r *fakeRepository) ListByUser(
+	_ context.Context,
+	userID string,
+	offset, limit int,
+) ([]domain.UserBooking, int64, error) {
+	r.listUserID, r.listOffset, r.listLimit = userID, offset, limit
+	return []domain.UserBooking{{ID: "order-1", EventTitle: "Concert", TotalPrice: 20000}}, 31, nil
 }
 
 func (*fakeRepository) Confirm(context.Context, string, string) (domain.Order, error) {
@@ -177,5 +187,51 @@ func TestListAllRejectsInvalidPagination(t *testing.T) {
 		if !errors.Is(err, domain.ErrInvalidPageRange) {
 			t.Errorf("ListAll(%d, %d) error = %v, want invalid page range", test.page, test.limit, err)
 		}
+	}
+}
+
+func TestListMineUsesUserAndCalculatesOffset(t *testing.T) {
+	t.Parallel()
+
+	repository := &fakeRepository{}
+	result, err := New(repository).ListMine(context.Background(), "user-123", 3, 7)
+	if err != nil {
+		t.Fatalf("list own bookings: %v", err)
+	}
+	if repository.listUserID != "user-123" || repository.listOffset != 14 || repository.listLimit != 7 {
+		t.Fatalf("unexpected query scope: user=%q offset=%d limit=%d",
+			repository.listUserID, repository.listOffset, repository.listLimit)
+	}
+	if result.Page != 3 || result.Limit != 7 || result.Total != 31 ||
+		len(result.Items) != 1 || result.Items[0].TotalPrice != 20000 {
+		t.Fatalf("unexpected own booking page: %+v", result)
+	}
+}
+
+func TestListMineRejectsInvalidUserAndPagination(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		userID      string
+		page, limit int
+		wantErr     error
+	}{
+		{name: "missing user", page: 1, limit: 20, wantErr: domain.ErrForbidden},
+		{name: "invalid page", userID: "user-123", page: 0, limit: 20, wantErr: domain.ErrInvalidPageRange},
+		{name: "limit too high", userID: "user-123", page: 1, limit: 101, wantErr: domain.ErrInvalidPageRange},
+		{name: "offset overflow", userID: "user-123", page: int(^uint(0) >> 1), limit: 100, wantErr: domain.ErrInvalidPageRange},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			repository := &fakeRepository{}
+			_, err := New(repository).ListMine(context.Background(), test.userID, test.page, test.limit)
+			if !errors.Is(err, test.wantErr) {
+				t.Fatalf("ListMine error = %v, want %v", err, test.wantErr)
+			}
+			if repository.listUserID != "" {
+				t.Fatal("repository called with invalid user or pagination")
+			}
+		})
 	}
 }

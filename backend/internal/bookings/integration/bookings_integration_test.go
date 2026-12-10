@@ -67,6 +67,7 @@ func TestBookingReservationConfirmationCancellationAndConcurrency(t *testing.T) 
 	bookingHandler := handlers.New(bookingservice.New(bookingrepository.NewPostgresRepository(db, redisClient)))
 	mux := http.NewServeMux()
 	mux.Handle("POST /api/bookings", authenticator.RequireAuthentication(http.HandlerFunc(bookingHandler.Create)))
+	mux.Handle("GET /api/my-bookings", authenticator.RequireAuthentication(http.HandlerFunc(bookingHandler.MyBookings)))
 	mux.Handle("GET /api/bookings/{id}", authenticator.RequireAuthentication(http.HandlerFunc(bookingHandler.Get)))
 	mux.Handle("POST /api/bookings/{id}/confirm", authenticator.RequireAuthentication(http.HandlerFunc(bookingHandler.Confirm)))
 	mux.Handle("DELETE /api/bookings/{id}", authenticator.RequireAuthentication(http.HandlerFunc(bookingHandler.Cancel)))
@@ -126,6 +127,38 @@ func TestBookingReservationConfirmationCancellationAndConcurrency(t *testing.T) 
 			t.Fatalf("status = %q, want confirmed", confirmed.Status)
 		}
 		assertTicketTypeSold(t, db, event.ticketTypeID, 2)
+
+		historyResponse := sendBookingRequest(t, mux, http.MethodGet, "/api/my-bookings", "", userOneToken)
+		if historyResponse.Code != http.StatusOK {
+			t.Fatalf("booking history returned %d: %s", historyResponse.Code, historyResponse.Body.String())
+		}
+		var history domain.UserBookingPage
+		if err := json.Unmarshal(historyResponse.Body.Bytes(), &history); err != nil {
+			t.Fatalf("decode booking history: %v", err)
+		}
+		if history.Total != 1 || len(history.Items) != 1 {
+			t.Fatalf("booking history contains %d items (total %d), want one: %+v",
+				len(history.Items), history.Total, history)
+		}
+		historyItem := history.Items[0]
+		if historyItem.ID != order.ID || historyItem.EventTitle != "Integration event" ||
+			historyItem.EventStartsAt.IsZero() || historyItem.TicketTypeName != "General" ||
+			historyItem.Quantity != 2 || historyItem.TotalPrice != 20000 ||
+			historyItem.Status != domain.StatusConfirmed || historyItem.CreatedAt.IsZero() {
+			t.Fatalf("unexpected booking history item: %+v", historyItem)
+		}
+
+		otherHistory := sendBookingRequest(t, mux, http.MethodGet, "/api/my-bookings", "", userTwoToken)
+		if otherHistory.Code != http.StatusOK {
+			t.Fatalf("other user's booking history returned %d: %s", otherHistory.Code, otherHistory.Body.String())
+		}
+		var otherResult domain.UserBookingPage
+		if err := json.Unmarshal(otherHistory.Body.Bytes(), &otherResult); err != nil {
+			t.Fatalf("decode other user's booking history: %v", err)
+		}
+		if otherResult.Total != 0 || len(otherResult.Items) != 0 {
+			t.Fatalf("booking history exposed another user's order: %+v", otherResult)
+		}
 
 		adminGet := sendBookingRequest(t, mux, http.MethodGet, "/api/bookings/"+order.ID, "", adminToken)
 		if adminGet.Code != http.StatusOK {
@@ -393,6 +426,15 @@ func TestSchemaBackfillsExistingOrdersToGeneralTicketType(t *testing.T) {
 	}
 	if ticketTypeID != event.ticketTypeID {
 		t.Fatalf("migrated order ticket type = %q, want %q", ticketTypeID, event.ticketTypeID)
+	}
+	var updatedAt time.Time
+	if err := db.QueryRow(`
+		SELECT updated_at FROM orders WHERE idempotency_key = 'legacy-order'
+	`).Scan(&updatedAt); err != nil {
+		t.Fatalf("read migrated order updated_at: %v", err)
+	}
+	if updatedAt.IsZero() {
+		t.Fatal("migrated order updated_at is zero")
 	}
 }
 

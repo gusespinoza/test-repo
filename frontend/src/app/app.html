@@ -5,7 +5,9 @@
     </a>
     <nav aria-label="Navegación principal">
       <a routerLink="/events" routerLinkActive="active">Cartelera</a>
-      <a routerLink="/bookings/new" routerLinkActive="active">Reservas</a>
+      @if (auth.accessToken()) {
+        <a routerLink="/bookings" routerLinkActive="active">Reservas</a>
+      }
       @if (auth.role() === 'admin') {
         <a routerLink="/admin/events" routerLinkActive="active">Admin</a>
       }

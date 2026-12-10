@@ -9,7 +9,7 @@ import (
 
 const cancelExpiredOrdersQuery = `
 UPDATE orders
-SET status = 'cancelled', updated_at = now()
+SET status = 'cancelled'
 WHERE status = 'pending' AND expires_at < now()`
 
 func StartCleanupWorker(ctx context.Context, db *sql.DB) {

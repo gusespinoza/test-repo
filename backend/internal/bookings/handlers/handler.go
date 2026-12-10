@@ -17,14 +17,15 @@ import (
 )
 
 const (
-	defaultAdminPage  = 1
-	defaultAdminLimit = 20
+	defaultPage  = 1
+	defaultLimit = 20
 )
 
 type bookingService interface {
 	Create(ctx context.Context, userID string, input domain.CreateInput) (domain.Order, error)
 	Get(ctx context.Context, userID, role, id string) (domain.Order, error)
 	ListAll(ctx context.Context, page, limit int) (domain.AdminBookingPage, error)
+	ListMine(ctx context.Context, userID string, page, limit int) (domain.UserBookingPage, error)
 	Confirm(ctx context.Context, userID, id string) (domain.Order, error)
 	Cancel(ctx context.Context, userID, id string) (domain.Order, error)
 }
@@ -101,7 +102,7 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) AdminList(w http.ResponseWriter, r *http.Request) {
-	page, limit, err := parseAdminPagination(r)
+	page, limit, err := parsePagination(r)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "parámetros de paginación inválidos")
 		return
@@ -113,6 +114,25 @@ func (h *Handler) AdminList(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		writeInternalError(w, err, "no se pudieron listar las reservas")
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (h *Handler) MyBookings(w http.ResponseWriter, r *http.Request) {
+	claims, ok := middleware.ClaimsFromContext(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "no autenticado")
+		return
+	}
+	page, limit, err := parsePagination(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "parámetros de paginación inválidos")
+		return
+	}
+	result, err := h.bookings.ListMine(r.Context(), claims.Subject, page, limit)
+	if err != nil {
+		writeServiceError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, result)
@@ -211,8 +231,8 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	}
 }
 
-func parseAdminPagination(r *http.Request) (int, int, error) {
-	page, limit := defaultAdminPage, defaultAdminLimit
+func parsePagination(r *http.Request) (int, int, error) {
+	page, limit := defaultPage, defaultLimit
 	query := r.URL.Query()
 	if query.Has("page") {
 		value, err := strconv.Atoi(query.Get("page"))

@@ -187,6 +187,60 @@ func (r *PostgresRepository) ListAll(ctx context.Context, offset, limit int) ([]
 	return bookings, total, nil
 }
 
+func (r *PostgresRepository) ListByUser(
+	ctx context.Context,
+	userID string,
+	offset, limit int,
+) ([]domain.UserBooking, int64, error) {
+	var total int64
+	if err := r.db.QueryRowContext(ctx, `
+		SELECT count(*)
+		FROM orders
+		WHERE user_id = $1::uuid
+	`, userID).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("contar órdenes del usuario: %w", err)
+	}
+
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT o.id::text, e.title, e.starts_at, tt.name, o.quantity,
+		       o.quantity::bigint * tt.price::bigint, o.status, o.created_at
+		FROM orders AS o
+		JOIN events AS e ON e.id = o.event_id
+		JOIN ticket_types AS tt ON tt.id = o.ticket_type_id
+		WHERE o.user_id = $1::uuid
+		ORDER BY o.created_at DESC, o.id DESC
+		LIMIT $2 OFFSET $3
+	`, userID, limit, offset)
+	if err != nil {
+		return nil, 0, fmt.Errorf("listar órdenes del usuario: %w", err)
+	}
+	defer rows.Close()
+
+	bookings := make([]domain.UserBooking, 0, limit)
+	for rows.Next() {
+		var booking domain.UserBooking
+		var status string
+		if err := rows.Scan(
+			&booking.ID,
+			&booking.EventTitle,
+			&booking.EventStartsAt,
+			&booking.TicketTypeName,
+			&booking.Quantity,
+			&booking.TotalPrice,
+			&status,
+			&booking.CreatedAt,
+		); err != nil {
+			return nil, 0, fmt.Errorf("leer orden del usuario: %w", err)
+		}
+		booking.Status = domain.Status(status)
+		bookings = append(bookings, booking)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("recorrer órdenes del usuario: %w", err)
+	}
+	return bookings, total, nil
+}
+
 func (r *PostgresRepository) Confirm(ctx context.Context, userID, id string) (domain.Order, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
